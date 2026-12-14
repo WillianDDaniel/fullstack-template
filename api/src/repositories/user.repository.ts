@@ -1,4 +1,4 @@
-import type { User } from '../generated/prisma/client.js';
+import type { Prisma, User } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 
 export class UserRepository {
@@ -17,8 +17,18 @@ export class UserRepository {
     return prisma.user.findUnique({ where: { id } });
   }
 
-  async getUsers() {
-    return prisma.user.findMany();
+  async getUsers(where: Prisma.UserWhereInput, skip: number, take: number) {
+    return prisma.user.findMany({
+      where,
+      skip,
+      take,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { name: true, email: true, role: true },
+    });
+  }
+
+  async countUsers(where: Prisma.UserWhereInput) {
+    return prisma.user.count({ where });
   }
 
   async incrementSessionVersion(id: string): Promise<void> {

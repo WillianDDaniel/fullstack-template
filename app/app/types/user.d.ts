@@ -6,3 +6,8 @@ interface User {
   isActive: boolean;
   createdAt: Date;
 }
+
+type UsersResponse = {
+  users: Pick<User, "name" | "email" | "role">[];
+  pagination: { page: number; pageSize: number; total: number; totalPages: number };
+};

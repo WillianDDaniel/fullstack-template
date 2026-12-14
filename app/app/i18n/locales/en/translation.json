@@ -64,7 +64,22 @@
   "users": {
     "title": "Users",
     "name": "Name",
-    "email": "Email"
+    "email": "Email",
+    "role": "Role",
+    "search": "Search users",
+    "searchPlaceholder": "Name or email",
+    "allRoles": "All roles",
+    "applyFilters": "Apply filters",
+    "roles": {
+      "regular": "Regular",
+      "masterAdmin": "Master admin"
+    },
+    "empty": "No users found.",
+    "pagination": "Users pagination",
+    "pageSummary_one": "Page {{page}} of {{totalPages}} · {{count}} user",
+    "pageSummary_other": "Page {{page}} of {{totalPages}} · {{count}} users",
+    "previous": "Previous",
+    "next": "Next"
   },
   "errors": {
     "title": "Oops!",

@@ -3,7 +3,7 @@ import { UserRepository } from '../src/repositories/user.repository.js';
 
 const { prisma } = vi.hoisted(() => ({
   prisma: {
-    user: { findUnique: vi.fn(), findMany: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -49,11 +49,27 @@ describe('UserRepository', () => {
     expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { id: user.id } });
   });
 
-  it('returns all users from Prisma', async () => {
-    prisma.user.findMany.mockResolvedValueOnce([user]);
+  it('fetches the requested page in a stable order with public fields only', async () => {
+    const users = [{ name: user.name, email: user.email, role: 'REGULAR' }];
+    const where = { role: 'REGULAR' } as const;
+    prisma.user.findMany.mockResolvedValueOnce(users);
 
-    await expect(repository.getUsers()).resolves.toEqual([user]);
-    expect(prisma.user.findMany).toHaveBeenCalledExactlyOnceWith();
+    await expect(repository.getUsers(where, 20, 20)).resolves.toEqual(users);
+    expect(prisma.user.findMany).toHaveBeenCalledExactlyOnceWith({
+      where,
+      skip: 20,
+      take: 20,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { name: true, email: true, role: true },
+    });
+  });
+
+  it('counts users with the same filter', async () => {
+    const where = { role: 'MASTER_ADMIN' } as const;
+    prisma.user.count.mockResolvedValueOnce(21);
+
+    await expect(repository.countUsers(where)).resolves.toBe(21);
+    expect(prisma.user.count).toHaveBeenCalledExactlyOnceWith({ where });
   });
 
   it('increments the session version for the selected user', async () => {
