@@ -1,0 +1,76 @@
+{
+  "app": {
+    "name": "Full Stack Template"
+  },
+  "auth": {
+    "credit": "Developed by William Daniel · {{year}}",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
+  },
+  "sidebar": {
+    "label": "Sidebar",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "navigation": "Main navigation",
+    "home": "Home"
+  },
+  "profile": {
+    "menuLabel": "Profile options for {{name}}",
+    "unknownInitials": "?",
+    "logout": "Log out",
+    "loggingOut": "Logging out…",
+    "logoutError": "Could not log out. Please try again."
+  },
+  "login": {
+    "title": "Log in",
+    "description": "Log in to your account.",
+    "instructions": "Enter your credentials to continue.",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "••••••••",
+    "rememberMe": "Keep me signed in",
+    "submitting": "Logging in…",
+    "errors": {
+      "requiredEmail": "Enter your email address.",
+      "invalidEmail": "Enter a valid email address.",
+      "requiredPassword": "Enter your password.",
+      "invalidCredentials": "Incorrect email or password.",
+      "request": "Could not log in. Please try again.",
+      "connection": "Could not connect to the server."
+    }
+  },
+  "register": {
+    "title": "Create account",
+    "description": "Create your account.",
+    "name": "Name",
+    "confirmPassword": "Confirm password",
+    "backToLogin": "Back to login",
+    "submitting": "Creating account…",
+    "success": "Account created. You can now log in.",
+    "errors": {
+      "requiredName": "Enter your name.",
+      "requiredConfirmation": "Confirm your password.",
+      "invalidName": "Enter a name of 1 to 100 characters.",
+      "passwordLength": "Use at least 15 characters and no more than 72 bytes.",
+      "passwordMismatch": "Passwords do not match.",
+      "emailInUse": "An account with this email already exists.",
+      "request": "Could not create your account. Please try again."
+    }
+  },
+  "panel": {
+    "greeting": "Hello World!"
+  },
+  "users": {
+    "title": "Users",
+    "name": "Name",
+    "email": "Email"
+  },
+  "errors": {
+    "title": "Oops!",
+    "routeTitle": "Error",
+    "unexpected": "An unexpected error occurred.",
+    "notFoundTitle": "404",
+    "notFound": "The requested page could not be found."
+  }
+}

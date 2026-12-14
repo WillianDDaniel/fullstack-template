@@ -1,0 +1,1 @@
+import{D as e}from"./utils-DT5fInXF.js";async function t({request:t}){let n=await fetch(`/api/users`,{credentials:`include`,signal:t.signal});if(n.status===401)throw e(`/login`);if(n.status===403)throw e(`/`);if(!n.ok)throw new Response(null,{status:n.status});let{users:r}=await n.json();return r}export{t as clientLoader};
