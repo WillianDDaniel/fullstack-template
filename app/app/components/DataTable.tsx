@@ -13,12 +13,13 @@ type DataTableProps<Row> = {
   getRowKey: (row: Row) => Key;
   loading?: boolean;
   error?: boolean;
+  actions?: { label: ReactNode; render: (row: Row) => ReactNode };
   messages: { loading: string; error: string; empty: string };
 };
 
 const messageRoles = { loading: "status", error: "alert", empty: undefined } as const;
 
-export function DataTable<Row>({ columns, rows, getRowKey, loading, error, messages }: DataTableProps<Row>) {
+export function DataTable<Row>({ columns, rows, getRowKey, loading, error, actions, messages }: DataTableProps<Row>) {
   let message: keyof typeof messages | undefined;
   if (loading) message = "loading";
   else if (error) message = "error";
@@ -33,13 +34,14 @@ export function DataTable<Row>({ columns, rows, getRowKey, loading, error, messa
             {columns.map(({ key, label }) => (
               <th key={key} scope="col" className="px-4 py-3">{label}</th>
             ))}
+            {actions && <th scope="col" className="px-4 py-3 text-right">{actions.label}</th>}
           </tr>
         </thead>
 
         <tbody>
           {message ? (
             <tr className="border-t border-neutral-800">
-              <td colSpan={columns.length} role={messageRoles[message]} className="px-4 py-8 text-center text-neutral-400">
+              <td colSpan={columns.length + (actions ? 1 : 0)} role={messageRoles[message]} className="px-4 py-8 text-center text-neutral-400">
                 {messages[message]}
               </td>
             </tr>
@@ -50,6 +52,7 @@ export function DataTable<Row>({ columns, rows, getRowKey, loading, error, messa
                   {column.render(row)}
                 </td>
               ))}
+              {actions && <td className="px-4 py-3">{actions.render(row)}</td>}
             </tr>
           ))}
         </tbody>

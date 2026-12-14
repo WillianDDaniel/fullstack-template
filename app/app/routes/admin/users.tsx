@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Form, useNavigate, useSearchParams } from "react-router";
+import { Form, useSearchParams } from "react-router";
 
 import { DataTable, type DataTableColumn } from "~/components/DataTable";
 import { Pagination } from "~/components/Pagination";
 import { SearchInput } from "~/components/SearchInput";
 
-import { userService } from "~/services/userService";
+import { UserActionDialog } from "~/components/UserActionDialog";
+import { useUsers } from "~/hooks/useUsers";
 
 export default function Users() {
   const { t } = useTranslation();
@@ -14,39 +14,7 @@ export default function Users() {
   const [searchParams] = useSearchParams();
   const query = searchParams.toString();
 
-  const navigate = useNavigate();
-
-  const [result, setResult] = useState<{ query: string; data: UsersResponse | null }>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadUsers() {
-      try {
-        const data = await userService.getUsers(query, controller.signal);
-        if (!controller.signal.aborted) setResult({ query, data });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-
-        const response = error instanceof Error ? error.cause : undefined;
-        if (response instanceof Response && response.status === 401) {
-          void navigate("/login", { replace: true });
-          return;
-        }
-        if (response instanceof Response && response.status === 403) {
-          void navigate("/", { replace: true });
-          return;
-        }
-
-        setResult({ query, data: null });
-      }
-    }
-
-    void loadUsers();
-    return () => controller.abort();
-  }, [navigate, query]);
-
-  const activeResult = result?.query === query ? result : undefined;
+  const { activeResult, selection, details, actionError, isSaving, openAction, closeAction, submitAction } = useUsers(query);
   const users = activeResult?.data?.users ?? [];
   const { page, total, totalPages } = activeResult?.data?.pagination ?? { page: 1, total: 0, totalPages: 1 };
   const search = searchParams.get("q") ?? "";
@@ -67,6 +35,24 @@ export default function Users() {
       className: "whitespace-nowrap",
     },
   ];
+
+  const actions = [
+    {
+      type: "view",
+      label: t("users.actions.view", { defaultValue: "View" }),
+      icon: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
+    },
+    {
+      type: "edit",
+      label: t("users.actions.edit", { defaultValue: "Edit" }),
+      icon: <path d="m14 6 4 4M4 20l4-1 12-12-3-3L5 16l-1 4Z" />,
+    },
+    {
+      type: "delete",
+      label: t("users.actions.delete", { defaultValue: "Delete" }),
+      icon: <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 3v7m4-7v7" />,
+    },
+  ] as const;
 
   const tableMessages = {
     loading: t("users.loading", { defaultValue: "Loading users…" }),
@@ -121,10 +107,31 @@ export default function Users() {
       <DataTable
         columns={columns}
         rows={users}
-        getRowKey={(user) => user.email}
+        getRowKey={(user) => user.id}
         loading={!activeResult}
         error={activeResult?.data === null}
         messages={tableMessages}
+        actions={{
+          label: t("users.actions.label", { defaultValue: "Actions" }),
+          render: (user) => user.role === "REGULAR" && (
+            <div className="flex items-center justify-end gap-1">
+              {actions.map(({ type, label, icon }) => (
+                <button
+                  key={type}
+                  type="button"
+                  aria-label={t("users.actions.forUser", { defaultValue: "{{action}} {{name}}", action: label, name: user.name })}
+                  title={label}
+                  onClick={() => openAction(type, user)}
+                  className="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-sky-400"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+                    {icon}
+                  </svg>
+                </button>
+              ))}
+            </div>
+          ),
+        }}
       />
 
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-neutral-800 pt-4">
@@ -147,6 +154,17 @@ export default function Users() {
           formValues={{ q: search, role }}
         />
       </footer>
+
+      {selection && (
+        <UserActionDialog
+          selection={selection}
+          details={details}
+          error={actionError}
+          saving={isSaving}
+          onClose={closeAction}
+          onSubmit={submitAction}
+        />
+      )}
     </section>
   );
 }

@@ -37,7 +37,7 @@ describe('Hono app', () => {
     expect(response.headers.get('Content-Type')).toContain('javascript');
   });
 
-  it.each(['/assets/missing', '/missing.js', '/api/missing', '/auth/missing', '/users/missing'])(
+  it.each(['/assets/missing', '/missing.js', '/api/missing', '/auth/missing', '/users/missing/path'])(
     'returns a 404 instead of the frontend at %s',
     async (path) => {
       const response = await app.request(path, navigation);
@@ -51,7 +51,7 @@ describe('Hono app', () => {
     expect((await app.request('/login', { headers: { Accept: 'application/json' } })).status).toBe(404);
   });
 
-  it.each(['/auth/me', '/api/auth/me', '/users', '/api/users'])(
+  it.each(['/auth/me', '/api/auth/me', '/users', '/api/users', '/api/users/regular-user'])(
     'preserves auth errors at %s',
     async (path) => {
       const response = await app.request(path, navigation);

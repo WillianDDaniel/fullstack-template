@@ -79,7 +79,28 @@
     "pageSummary_one": "Page {{page}} of {{totalPages}} · {{count}} user",
     "pageSummary_other": "Page {{page}} of {{totalPages}} · {{count}} users",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "actions": {
+      "label": "Actions",
+      "view": "View",
+      "edit": "Edit",
+      "delete": "Delete",
+      "forUser": "{{action}} {{name}}",
+      "viewTitle": "User details",
+      "editTitle": "Edit user",
+      "deleteTitle": "Delete user",
+      "deletePrompt": "Delete {{name}} ({{email}})?",
+      "loading": "Loading user…",
+      "status": "Status",
+      "active": "Active",
+      "inactive": "Inactive",
+      "createdAt": "Created",
+      "emailInUse": "Email already in use.",
+      "requestError": "Could not complete the action. Please try again.",
+      "close": "Close",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "errors": {
     "title": "Oops!",

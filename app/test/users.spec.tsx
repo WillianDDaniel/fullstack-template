@@ -7,7 +7,7 @@ import Users from "../app/routes/admin/users";
 import "../app/i18n";
 import { render } from "./render";
 
-const users = [{ name: "Test User", email: "user@example.test", role: "REGULAR" }];
+const users = [{ id: "regular-user", name: "Test User", email: "user@example.test", role: "REGULAR" }];
 const data = { users, pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 } };
 
 function createUsersRouter(initialEntry = "/admin/users") {
@@ -30,11 +30,26 @@ describe("Users page", () => {
     });
     expect(view.querySelector("h1")?.textContent).toBe("Users");
     expect(Array.from(view.querySelectorAll("td"), (cell) => cell.textContent)).toEqual([
-      "Test User", "user@example.test", "Regular",
+      "Test User", "user@example.test", "Regular", "",
     ]);
     expect(view.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe("Test");
     expect(view.querySelector("select")?.value).toBe("REGULAR");
     expect(view.querySelector('[aria-live="polite"]')?.textContent).toBe("Page 1 of 1 · 1 user");
+  });
+
+  it("exposes actions only for regular user rows", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      ...data,
+      users: [...users, { id: "admin-user", name: "Admin User", email: "admin@example.test", role: "MASTER_ADMIN" }],
+    })));
+    const router = createUsersRouter();
+    const view = await render(<RouterProvider router={router} />);
+
+    const [regularRow, adminRow] = view.querySelectorAll("tbody tr");
+    expect(Array.from(regularRow.querySelectorAll("button"), (button) => button.getAttribute("aria-label"))).toEqual([
+      "View Test User", "Edit Test User", "Delete Test User",
+    ]);
+    expect(adminRow.querySelector("button")).toBeNull();
   });
 
   it("keeps filters when moving pages and resets to the first page when applying new filters", async () => {

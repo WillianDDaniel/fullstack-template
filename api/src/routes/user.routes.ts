@@ -8,4 +8,8 @@ const userController = new UserController();
 
 userRoutes.get('/', authMiddleware, (c) => userController.getUsers(c));
 
+userRoutes.get('/:id', authMiddleware, (c) => userController.getUser(c));
+userRoutes.put('/:id', authMiddleware, (c) => userController.updateUser(c));
+userRoutes.delete('/:id', authMiddleware, (c) => userController.deleteUser(c));
+
 export default userRoutes;

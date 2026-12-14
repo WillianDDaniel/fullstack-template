@@ -3,7 +3,7 @@ import { UserRepository } from '../src/repositories/user.repository.js';
 
 const { prisma } = vi.hoisted(() => ({
   prisma: {
-    user: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), createMany: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   },
 }));
 
@@ -50,7 +50,7 @@ describe('UserRepository', () => {
   });
 
   it('fetches the requested page in a stable order with public fields only', async () => {
-    const users = [{ name: user.name, email: user.email, role: 'REGULAR' }];
+    const users = [{ id: user.id, name: user.name, email: user.email, role: 'REGULAR' }];
     const where = { role: 'REGULAR' } as const;
     prisma.user.findMany.mockResolvedValueOnce(users);
 
@@ -60,7 +60,7 @@ describe('UserRepository', () => {
       skip: 20,
       take: 20,
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      select: { name: true, email: true, role: true },
+      select: { id: true, name: true, email: true, role: true },
     });
   });
 
@@ -70,6 +70,25 @@ describe('UserRepository', () => {
 
     await expect(repository.countUsers(where)).resolves.toBe(21);
     expect(prisma.user.count).toHaveBeenCalledExactlyOnceWith({ where });
+  });
+
+  it('normalizes the email and updates only the specified user and role', async () => {
+    const where = { id: user.id, role: 'REGULAR' } as const;
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(repository.updateUser(where, { name: user.name, email: ' USER@EXAMPLE.TEST ' })).resolves.toBe(true);
+    expect(prisma.user.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where,
+      data: { name: user.name, email: user.email },
+    });
+  });
+
+  it('returns false when the specified user and role do not match a deletion', async () => {
+    const where = { id: user.id, role: 'REGULAR' } as const;
+    prisma.user.deleteMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(repository.deleteUser(where)).resolves.toBe(false);
+    expect(prisma.user.deleteMany).toHaveBeenCalledExactlyOnceWith({ where });
   });
 
   it('increments the session version for the selected user', async () => {

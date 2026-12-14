@@ -23,12 +23,23 @@ export class UserRepository {
       skip,
       take,
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      select: { name: true, email: true, role: true },
+      select: { id: true, name: true, email: true, role: true },
     });
   }
 
   async countUsers(where: Prisma.UserWhereInput) {
     return prisma.user.count({ where });
+  }
+
+  async updateUser(where: Pick<User, 'id' | 'role'>, data: Pick<User, 'name' | 'email'>) {
+    const normalizedData = { ...data, email: data.email.trim().toLowerCase() };
+    const { count } = await prisma.user.updateMany({ where, data: normalizedData });
+    return count === 1;
+  }
+
+  async deleteUser(where: Pick<User, 'id' | 'role'>) {
+    const { count } = await prisma.user.deleteMany({ where });
+    return count === 1;
   }
 
   async incrementSessionVersion(id: string): Promise<void> {

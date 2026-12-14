@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserController } from '../src/controllers/user.controller.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 
-const { findById, getUsers, countUsers } = vi.hoisted(() => ({
+const { findById, getUsers, countUsers, updateUser, deleteUser } = vi.hoisted(() => ({
   findById: vi.fn(),
   getUsers: vi.fn(),
   countUsers: vi.fn(),
+  updateUser: vi.fn(),
+  deleteUser: vi.fn(),
 }));
 
 vi.mock('../src/repositories/user.repository.js', () => ({
@@ -13,16 +16,23 @@ vi.mock('../src/repositories/user.repository.js', () => ({
     findById = findById;
     getUsers = getUsers;
     countUsers = countUsers;
+    updateUser = updateUser;
+    deleteUser = deleteUser;
   },
 }));
 
 const app = new Hono<{ Variables: { jwtPayload: { id: string } } }>();
 const controller = new UserController();
 
-app.get('/users', (context) => {
+app.use('/users/*', async (context, next) => {
   context.set('jwtPayload', { id: 'test-user' });
-  return controller.getUsers(context);
+  await next();
 });
+
+app.get('/users', (context) => controller.getUsers(context));
+app.get('/users/:id', (context) => controller.getUser(context));
+app.put('/users/:id', (context) => controller.updateUser(context));
+app.delete('/users/:id', (context) => controller.deleteUser(context));
 
 describe('UserController.getUsers', () => {
   beforeEach(() => {
@@ -44,7 +54,7 @@ describe('UserController.getUsers', () => {
     expect(getUsers).not.toHaveBeenCalled();
   });
 
-  it('returns only names, emails and roles on the first page by default', async () => {
+  it('returns the ID and public fields on the first page by default', async () => {
     countUsers.mockResolvedValue(1);
     getUsers.mockResolvedValue([
       { id: 'test-user', name: 'Test User', email: 'user@example.test', role: 'REGULAR', passwordHash: 'excluded' },
@@ -54,7 +64,7 @@ describe('UserController.getUsers', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      users: [{ name: 'Test User', email: 'user@example.test', role: 'REGULAR' }],
+      users: [{ id: 'test-user', name: 'Test User', email: 'user@example.test', role: 'REGULAR' }],
       pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
     });
     expect(countUsers).toHaveBeenCalledWith({});
@@ -123,5 +133,109 @@ describe('UserController.getUsers', () => {
       pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
     });
     expect(getUsers).toHaveBeenCalledWith({}, 0, 20);
+  });
+});
+
+describe('Regular user actions', () => {
+  const regular = {
+    id: 'regular-user', name: 'Regular User', email: 'user@example.test',
+    role: 'REGULAR', isActive: true, createdAt: new Date('2026-01-01'), passwordHash: 'excluded', sessionVersion: 1,
+  };
+  const input = { name: ' Updated User ', email: ' UPDATED@EXAMPLE.TEST ' };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    findById.mockResolvedValueOnce({ role: 'MASTER_ADMIN' });
+  });
+
+  it.each(['GET', 'PUT', 'DELETE'])('denies %s to a regular actor', async (method) => {
+    findById.mockReset().mockResolvedValueOnce({ role: 'REGULAR' });
+
+    const response = await app.request('/users/regular-user', { method });
+
+    expect(response.status).toBe(403);
+    expect(findById).toHaveBeenCalledExactlyOnceWith('test-user');
+    expect(updateUser).not.toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
+  });
+
+  it('returns only public details of the regular user', async () => {
+    findById.mockResolvedValueOnce(regular);
+
+    const response = await app.request('/users/regular-user');
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      user: {
+        id: regular.id, name: regular.name, email: regular.email, role: regular.role,
+        isActive: regular.isActive, createdAt: regular.createdAt.toISOString(),
+      },
+    });
+  });
+
+  it('does not expose details of another administrator through the regular user endpoint', async () => {
+    findById.mockResolvedValueOnce({ ...regular, role: 'MASTER_ADMIN' });
+
+    expect((await app.request('/users/regular-user')).status).toBe(404);
+  });
+
+  it('normalizes the editable fields and targets only a regular account', async () => {
+    updateUser.mockResolvedValueOnce(true);
+
+    const response = await app.request('/users/regular-user', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    });
+
+    expect(response.status).toBe(200);
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith(
+      { id: regular.id, role: 'REGULAR' },
+      { name: 'Updated User', email: 'updated@example.test' },
+    );
+  });
+
+  it('rejects attempts to change the role through the edit form', async () => {
+    const response = await app.request('/users/regular-user', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...input, role: 'MASTER_ADMIN' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('reports a duplicate email as a conflict', async () => {
+    updateUser.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError('Duplicate email', {
+      code: 'P2002', clientVersion: 'test',
+    }));
+
+    const response = await app.request('/users/regular-user', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
+  });
+
+  it('deletes the selected regular account', async () => {
+    deleteUser.mockResolvedValueOnce(true);
+
+    const response = await app.request('/users/regular-user', { method: 'DELETE' });
+
+    expect(response.status).toBe(200);
+    expect(deleteUser).toHaveBeenCalledExactlyOnceWith({ id: regular.id, role: 'REGULAR' });
+  });
+
+  it('returns 404 when no regular account matches an update or delete', async () => {
+    updateUser.mockResolvedValueOnce(false);
+    deleteUser.mockResolvedValueOnce(false);
+
+    const edit = await app.request('/users/admin-user', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    });
+    findById.mockResolvedValueOnce({ role: 'MASTER_ADMIN' });
+    const remove = await app.request('/users/admin-user', { method: 'DELETE' });
+
+    expect(edit.status).toBe(404);
+    expect(remove.status).toBe(404);
   });
 });

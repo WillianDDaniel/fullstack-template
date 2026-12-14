@@ -40,3 +40,18 @@ it.each([
   expect(markup).toContain(message);
   if (role) expect(markup).toContain(`role="${role}"`);
 });
+
+it("adds a custom action column and accounts for it in the empty row", () => {
+  const actions = { label: "Actions", render: (row: (typeof rows)[number]) => <button>View {row.name}</button> };
+  const getRowKey = (row: (typeof rows)[number]) => row.name;
+  const populated = renderToStaticMarkup(
+    <DataTable columns={columns} rows={rows} getRowKey={getRowKey} actions={actions} messages={messages} />,
+  );
+  const empty = renderToStaticMarkup(
+    <DataTable columns={columns} rows={[]} getRowKey={getRowKey} actions={actions} messages={messages} />,
+  );
+
+  expect(populated).toMatch(/<th scope="col"[^>]*>Actions<\/th>/);
+  expect(populated).toContain("<button>View Test User</button>");
+  expect(empty).toMatch(/<td colSpan="3"[^>]*>/i);
+});

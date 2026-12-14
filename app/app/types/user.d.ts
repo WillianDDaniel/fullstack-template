@@ -7,7 +7,11 @@ interface User {
   createdAt: Date;
 }
 
+type UserListItem = Pick<User, "id" | "name" | "email" | "role">;
+type UserDetails = UserListItem & Pick<User, "isActive"> & { createdAt: string };
+type UpdateUserInput = Pick<User, "name" | "email">;
+
 type UsersResponse = {
-  users: Pick<User, "name" | "email" | "role">[];
+  users: UserListItem[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };

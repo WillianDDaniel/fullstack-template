@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 import { UserRepository } from '../repositories/user.repository.js';
+import { updateUserSchema } from '../schemas/user.schema.js';
 import type { JwtPayload } from '../types/auth.js';
 
 const userRepository = new UserRepository();
@@ -42,8 +43,62 @@ export class UserController {
     const users = await userRepository.getUsers(where, (page - 1) * pageSize, pageSize);
 
     return c.json({
-      users: users.map(({ name, email, role }) => ({ name, email, role })),
+      users: users.map(({ id, name, email, role }) => ({ id, name, email, role })),
       pagination: { page, pageSize, total, totalPages },
     });
+  }
+
+  async getUser(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+    const admin = await userRepository.findById(id);
+    if (admin?.role !== 'MASTER_ADMIN') return c.json({ key: 'forbidden', message: 'Access denied' }, 403);
+
+    const user = await userRepository.findById(c.req.param('id') ?? '');
+    if (user?.role !== 'REGULAR') return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+
+    return c.json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
+        createdAt: user.createdAt,
+      },
+    });
+  }
+
+  async updateUser(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+
+    const admin = await userRepository.findById(id);
+    if (admin?.role !== 'MASTER_ADMIN') return c.json({ key: 'forbidden', message: 'Access denied' }, 403);
+
+    const parsed = updateUserSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
+
+    try {
+      const updated = await userRepository.updateUser({ id: c.req.param('id') ?? '', role: 'REGULAR' }, parsed.data);
+      if (!updated) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return c.json({ key: 'emailalreadyinuse', message: 'Email already in use' }, 409);
+      }
+      throw error;
+    }
+
+    return c.json({ key: 'userupdated', message: 'User updated' });
+  }
+
+  async deleteUser(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+
+    const admin = await userRepository.findById(id);
+    if (admin?.role !== 'MASTER_ADMIN') return c.json({ key: 'forbidden', message: 'Access denied' }, 403);
+
+    const deleted = await userRepository.deleteUser({ id: c.req.param('id') ?? '', role: 'REGULAR' });
+    if (!deleted) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+
+    return c.json({ key: 'userdeleted', message: 'User deleted' });
   }
 }
