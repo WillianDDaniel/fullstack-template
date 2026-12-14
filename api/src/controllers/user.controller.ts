@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import type { Context } from 'hono';
 import { Prisma } from '../generated/prisma/client.js';
 
 import { UserRepository } from '../repositories/user.repository.js';
-import { updateUserSchema } from '../schemas/user.schema.js';
+import { createUserSchema, updateUserSchema } from '../schemas/user.schema.js';
 import type { JwtPayload } from '../types/auth.js';
 
 const userRepository = new UserRepository();
@@ -48,6 +50,22 @@ export class UserController {
     });
   }
 
+  async createUser(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+    const admin = await userRepository.findById(id);
+    if (admin?.role !== 'MASTER_ADMIN') return c.json({ key: 'forbidden', message: 'Access denied' }, 403);
+
+    const parsed = createUserSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
+
+    const { name, email, password } = parsed.data;
+    const passwordHash = await bcrypt.hash(password, 10);
+    const created = await userRepository.create({ name, email, passwordHash });
+    if (!created) return c.json({ key: 'emailalreadyinuse', message: 'Email already in use' }, 409);
+
+    return c.json({ key: 'usercreated', message: 'User created' }, 201);
+  }
+
   async getUser(c: Context) {
     const { id } = c.get('jwtPayload') as JwtPayload;
     const admin = await userRepository.findById(id);
@@ -88,6 +106,20 @@ export class UserController {
     }
 
     return c.json({ key: 'userupdated', message: 'User updated' });
+  }
+
+  async resetPassword(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+    const admin = await userRepository.findById(id);
+    if (admin?.role !== 'MASTER_ADMIN') return c.json({ key: 'forbidden', message: 'Access denied' }, 403);
+
+    const password = randomBytes(18).toString('base64url');
+    const passwordHash = await bcrypt.hash(password, 10);
+    const updated = await userRepository.resetPassword({ id: c.req.param('id') ?? '', role: 'REGULAR' }, passwordHash);
+    if (!updated) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+
+    c.header('Cache-Control', 'no-store');
+    return c.json({ password });
   }
 
   async deleteUser(c: Context) {

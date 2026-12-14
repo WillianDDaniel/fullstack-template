@@ -52,11 +52,10 @@ describe("Users page", () => {
     expect(adminRow.querySelector("button")).toBeNull();
   });
 
-  it("keeps filters when moving pages and resets to the first page when applying new filters", async () => {
+  it("keeps filters when moving pages", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({ ...data, pagination: { ...data.pagination, total: 21, totalPages: 2 } }))
-      .mockResolvedValueOnce(Response.json({ ...data, pagination: { ...data.pagination, page: 2, total: 21, totalPages: 2 } }))
-      .mockResolvedValueOnce(Response.json(data));
+      .mockResolvedValueOnce(Response.json({ ...data, pagination: { ...data.pagination, page: 2, total: 21, totalPages: 2 } }));
     vi.stubGlobal("fetch", fetchMock);
     const router = createUsersRouter("/admin/users?q=Test&role=REGULAR");
     const view = await render(<RouterProvider router={router} />);
@@ -71,14 +70,64 @@ describe("Users page", () => {
     expect(view.querySelector('[aria-current="page"]')?.textContent).toBe("2");
     expect(view.querySelector('nav [aria-disabled="true"]')?.textContent).toContain("Next");
 
-    view.querySelector<HTMLInputElement>('input[type="search"]')!.value = "Another";
-    view.querySelector("select")!.value = "MASTER_ADMIN";
-    await act(async () => view.querySelector("form")!.requestSubmit());
+  });
+
+  it("applies a role change immediately and resets to the first page", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ...data, pagination: { ...data.pagination, page: 2, total: 21, totalPages: 2 } }))
+      .mockResolvedValueOnce(Response.json(data));
+    vi.stubGlobal("fetch", fetchMock);
+    const router = createUsersRouter("/admin/users?q=Test&role=REGULAR&page=2");
+    const view = await render(<RouterProvider router={router} />);
+    const select = view.querySelector("select")!;
+
+    await act(async () => {
+      select.value = "MASTER_ADMIN";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
 
     expect(fetchMock).toHaveBeenNthCalledWith(
-      3, "/api/users?q=Another&role=MASTER_ADMIN", expect.objectContaining({ credentials: "include" }),
+      2, "/api/users?q=Test&role=MASTER_ADMIN", expect.objectContaining({ credentials: "include" }),
     );
     expect(router.state.location.search).not.toContain("page=");
+    expect(view.textContent).not.toContain("Apply filters");
+  });
+
+  it("debounces search input and retains the selected role", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(Response.json(data))
+        .mockResolvedValueOnce(Response.json(data));
+      vi.stubGlobal("fetch", fetchMock);
+      const router = createUsersRouter("/admin/users?role=REGULAR&page=2");
+      const view = await render(<RouterProvider router={router} />);
+      const input = view.querySelector<HTMLInputElement>('input[type="search"]')!;
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+
+      await act(async () => {
+        setValue.call(input, "Al");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(800));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        setValue.call(input, "Alex");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(1199));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2, "/api/users?q=Alex&role=REGULAR", expect.objectContaining({ credentials: "include" }),
+      );
+      expect(input.value).toBe("Alex");
+      expect(router.state.location.search).not.toContain("page=");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows an empty message for a search without results", async () => {

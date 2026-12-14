@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Form, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { DataTable, type DataTableColumn } from "~/components/DataTable";
 import { Pagination } from "~/components/Pagination";
@@ -11,14 +12,30 @@ import { useUsers } from "~/hooks/useUsers";
 export default function Users() {
   const { t } = useTranslation();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.toString();
 
-  const { activeResult, selection, details, actionError, isSaving, openAction, closeAction, submitAction } = useUsers(query);
+  const { activeResult, selection, details, actionError, isSaving, openAction, closeAction, submitAction, resetPassword } = useUsers(query);
   const users = activeResult?.data?.users ?? [];
   const { page, total, totalPages } = activeResult?.data?.pagination ?? { page: 1, total: 0, totalPages: 1 };
   const search = searchParams.get("q") ?? "";
   const role = searchParams.get("role") ?? "";
+
+  const [searchText, setSearchText] = useState(search);
+
+  useEffect(() => {
+    setSearchText(search);
+  }, [search]);
+
+  useEffect(() => {
+    if (searchText === search) return;
+
+    const timer = window.setTimeout(() => {
+      setSearchParams({ q: searchText, role }, { replace: true, preventScrollReset: true });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [role, search, searchText, setSearchParams]);
 
   const roleLabels = {
     REGULAR: t("users.roles.regular", { defaultValue: "Regular" }),
@@ -71,38 +88,50 @@ export default function Users() {
   return (
     <section className="px-16 flex h-dvh flex-col gap-6 p-6">
 
-      <h1 className="shrink-0 text-2xl font-semibold">
-        {t("users.title", { defaultValue: "Users" })}
-      </h1>
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">
+          {t("users.title", { defaultValue: "Users" })}
+        </h1>
+        <button
+          type="button"
+          onClick={() => openAction({ action: "create" })}
+          className="rounded-lg bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-sky-400"
+        >
+          {t("users.actions.addUser", { defaultValue: "Add user" })}
+        </button>
+      </header>
 
-      <Form
-        key={searchParams.toString()}
-        method="get"
-        preventScrollReset
+      <div
+        role="search"
         aria-label={t("users.search", { defaultValue: "Search users" })}
         className="flex shrink-0 flex-col gap-3 border-b border-neutral-800 pb-6 sm:flex-row sm:items-end"
       >
         <SearchInput
-          name="q" label={t("users.search", { defaultValue: "Search users" })}
-          defaultValue={search} maxLength={100} className={fieldClass}
+          name="q"
+          label={t("users.search", { defaultValue: "Search users" })}
+          value={searchText}
+          onChange={(event) => setSearchText(event.currentTarget.value)}
+          maxLength={100}
+          className={fieldClass}
           placeholder={t("users.searchPlaceholder", { defaultValue: "Name or email" })}
         />
 
         <label className="space-y-1.5 text-sm text-neutral-300 sm:w-40">
           <span className="block">{t("users.role", { defaultValue: "Role" })}</span>
-          <select name="role" defaultValue={role} className={fieldClass}>
+          <select
+            name="role"
+            value={role}
+            onChange={(event) => {
+              setSearchParams({ q: searchText, role: event.currentTarget.value }, { preventScrollReset: true });
+            }}
+            className={fieldClass}
+          >
             <option value="">{t("users.allRoles", { defaultValue: "All roles" })}</option>
             <option value="REGULAR">{roleLabels.REGULAR}</option>
             <option value="MASTER_ADMIN">{roleLabels.MASTER_ADMIN}</option>
           </select>
         </label>
-
-        <button type="submit"
-          className="rounded-lg bg-neutral-100 px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-sky-400"
-        >{t("users.applyFilters", { defaultValue: "Apply filters" })}
-        </button>
-
-      </Form>
+      </div>
 
       <DataTable
         columns={columns}
@@ -121,7 +150,7 @@ export default function Users() {
                   type="button"
                   aria-label={t("users.actions.forUser", { defaultValue: "{{action}} {{name}}", action: label, name: user.name })}
                   title={label}
-                  onClick={() => openAction(type, user)}
+                  onClick={() => openAction({ action: type, user })}
                   className="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-4">
@@ -163,6 +192,7 @@ export default function Users() {
           saving={isSaving}
           onClose={closeAction}
           onSubmit={submitAction}
+          onResetPassword={resetPassword}
         />
       )}
     </section>

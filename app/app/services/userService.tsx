@@ -1,7 +1,9 @@
 interface IUserService {
   getUsers(search: string, signal?: AbortSignal): Promise<UsersResponse>;
+  createUser(input: CreateUserInput): Promise<void>;
   getUser(id: string, signal?: AbortSignal): Promise<UserDetails>;
   updateUser(id: string, input: UpdateUserInput): Promise<void>;
+  resetPassword(id: string): Promise<string>;
   deleteUser(id: string): Promise<void>;
 }
 
@@ -18,6 +20,17 @@ class UserService implements IUserService {
 
     return response.json();
   }
+  async createUser(input: CreateUserInput): Promise<void> {
+    const response = await fetch("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) throw new Error("Failed to create user", { cause: response });
+  }
+
   async getUser(id: string, signal?: AbortSignal): Promise<UserDetails> {
     const response = await fetch(`/api/users/${encodeURIComponent(id)}`, {
       credentials: "include",
@@ -39,6 +52,18 @@ class UserService implements IUserService {
     });
 
     if (!response.ok) throw new Error("Failed to update user", { cause: response });
+  }
+
+  async resetPassword(id: string): Promise<string> {
+    const response = await fetch(`/api/users/${encodeURIComponent(id)}/reset-password`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    if (!response.ok) throw new Error("Failed to reset password", { cause: response });
+
+    const data: { password: string } = await response.json();
+    return data.password;
   }
 
   async deleteUser(id: string): Promise<void> {

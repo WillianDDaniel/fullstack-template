@@ -91,6 +91,17 @@ describe('UserRepository', () => {
     expect(prisma.user.deleteMany).toHaveBeenCalledExactlyOnceWith({ where });
   });
 
+  it('writes the password hash and revokes sessions in the same update', async () => {
+    const where = { id: user.id, role: 'REGULAR' } as const;
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(repository.resetPassword(where, 'new-hash')).resolves.toBe(true);
+    expect(prisma.user.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where,
+      data: { passwordHash: 'new-hash', sessionVersion: { increment: 1 } },
+    });
+  });
+
   it('increments the session version for the selected user', async () => {
     await repository.incrementSessionVersion(user.id);
 

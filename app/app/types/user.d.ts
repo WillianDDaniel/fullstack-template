@@ -10,6 +10,7 @@ interface User {
 type UserListItem = Pick<User, "id" | "name" | "email" | "role">;
 type UserDetails = UserListItem & Pick<User, "isActive"> & { createdAt: string };
 type UpdateUserInput = Pick<User, "name" | "email">;
+type CreateUserInput = UpdateUserInput & { password: string };
 
 type UsersResponse = {
   users: UserListItem[];

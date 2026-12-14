@@ -37,6 +37,14 @@ export class UserRepository {
     return count === 1;
   }
 
+  async resetPassword(where: Pick<User, 'id' | 'role'>, passwordHash: string) {
+    const { count } = await prisma.user.updateMany({
+      where,
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
   async deleteUser(where: Pick<User, 'id' | 'role'>) {
     const { count } = await prisma.user.deleteMany({ where });
     return count === 1;

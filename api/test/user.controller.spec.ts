@@ -1,13 +1,16 @@
+import bcrypt from 'bcryptjs';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserController } from '../src/controllers/user.controller.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 
-const { findById, getUsers, countUsers, updateUser, deleteUser } = vi.hoisted(() => ({
+const { findById, getUsers, countUsers, create, updateUser, resetPassword, deleteUser } = vi.hoisted(() => ({
   findById: vi.fn(),
   getUsers: vi.fn(),
   countUsers: vi.fn(),
+  create: vi.fn(),
   updateUser: vi.fn(),
+  resetPassword: vi.fn(),
   deleteUser: vi.fn(),
 }));
 
@@ -16,7 +19,9 @@ vi.mock('../src/repositories/user.repository.js', () => ({
     findById = findById;
     getUsers = getUsers;
     countUsers = countUsers;
+    create = create;
     updateUser = updateUser;
+    resetPassword = resetPassword;
     deleteUser = deleteUser;
   },
 }));
@@ -30,9 +35,11 @@ app.use('/users/*', async (context, next) => {
 });
 
 app.get('/users', (context) => controller.getUsers(context));
+app.post('/users', (context) => controller.createUser(context));
 app.get('/users/:id', (context) => controller.getUser(context));
 app.put('/users/:id', (context) => controller.updateUser(context));
 app.delete('/users/:id', (context) => controller.deleteUser(context));
+app.post('/users/:id/reset-password', (context) => controller.resetPassword(context));
 
 describe('UserController.getUsers', () => {
   beforeEach(() => {
@@ -237,5 +244,97 @@ describe('Regular user actions', () => {
 
     expect(edit.status).toBe(404);
     expect(remove.status).toBe(404);
+  });
+});
+
+describe('UserController.createUser', () => {
+  const input = { name: ' New User ', email: ' NEW@EXAMPLE.TEST ', password: 'initial-password' };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    findById.mockResolvedValue({ role: 'MASTER_ADMIN' });
+  });
+
+  it('denies a regular user before creating an account', async () => {
+    findById.mockResolvedValueOnce({ role: 'REGULAR' });
+
+    const response = await app.request('/users', { method: 'POST' });
+
+    expect(response.status).toBe(403);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('creates a regular account with normalized credentials and a hashed password', async () => {
+    create.mockResolvedValueOnce(true);
+
+    const response = await app.request('/users', { method: 'POST', body: JSON.stringify(input) });
+
+    expect(response.status).toBe(201);
+    expect(create).toHaveBeenCalledExactlyOnceWith({
+      name: 'New User', email: 'new@example.test', passwordHash: expect.any(String),
+    });
+    await expect(bcrypt.compare(input.password, create.mock.calls[0][0].passwordHash)).resolves.toBe(true);
+  });
+
+  it('rejects attempts to create a master admin', async () => {
+    const response = await app.request('/users', {
+      method: 'POST', body: JSON.stringify({ ...input, role: 'MASTER_ADMIN' }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('reports an existing email as a conflict', async () => {
+    create.mockResolvedValueOnce(false);
+
+    const response = await app.request('/users', { method: 'POST', body: JSON.stringify(input) });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
+  });
+});
+
+describe('UserController.resetPassword', () => {
+  const path = '/users/regular-user/reset-password';
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    findById.mockResolvedValueOnce({ role: 'MASTER_ADMIN' });
+  });
+
+  it('denies a regular user before changing the password', async () => {
+    findById.mockReset().mockResolvedValueOnce({ role: 'REGULAR' });
+
+    expect((await app.request(path, { method: 'POST' })).status).toBe(403);
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('returns the new password with no-store and writes only its hash', async () => {
+    resetPassword.mockResolvedValueOnce(true);
+
+    const response = await app.request(path, { method: 'POST' });
+    const { password } = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(password).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    expect(resetPassword).toHaveBeenCalledExactlyOnceWith(
+      { id: 'regular-user', role: 'REGULAR' },
+      expect.any(String),
+    );
+    const [, hash] = resetPassword.mock.calls[0];
+    expect(hash).not.toBe(password);
+    await expect(bcrypt.compare(password, hash)).resolves.toBe(true);
+  });
+
+  it('does not disclose a password when the target is not a regular user', async () => {
+    resetPassword.mockResolvedValueOnce(false);
+
+    const response = await app.request('/users/admin-user/reset-password', { method: 'POST' });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ key: 'usernotfound', message: 'User not found' });
+    expect(resetPassword).toHaveBeenCalledWith({ id: 'admin-user', role: 'REGULAR' }, expect.any(String));
   });
 });

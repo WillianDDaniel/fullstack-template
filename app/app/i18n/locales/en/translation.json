@@ -69,7 +69,6 @@
     "search": "Search users",
     "searchPlaceholder": "Name or email",
     "allRoles": "All roles",
-    "applyFilters": "Apply filters",
     "roles": {
       "regular": "Regular",
       "masterAdmin": "Master admin"
@@ -82,6 +81,8 @@
     "next": "Next",
     "actions": {
       "label": "Actions",
+      "addUser": "Add user",
+      "create": "Create user",
       "view": "View",
       "edit": "Edit",
       "delete": "Delete",
@@ -99,7 +100,13 @@
       "requestError": "Could not complete the action. Please try again.",
       "close": "Close",
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "resetPassword": "Reset password",
+      "copyPassword": "Copy and save this password. It is shown only once.",
+      "newPassword": "New password",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyManually": "Password selected. Copy it manually."
     }
   },
   "errors": {

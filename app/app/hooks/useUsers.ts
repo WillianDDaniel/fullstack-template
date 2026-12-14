@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { userService } from "~/services/userService";
 
 export type UserAction = "view" | "edit" | "delete";
-export type UserSelection = { action: UserAction; user: UserListItem };
+export type UserSelection = { action: "create" } | { action: UserAction; user: UserListItem };
 
 export function useUsers(query: string) {
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ export function useUsers(query: string) {
   }, [navigate, query, revision]);
 
   useEffect(() => {
-    if (!selection || selection.action === "delete") return;
+    if (!selection || selection.action === "create" || selection.action === "delete") return;
 
     const controller = new AbortController();
     userService.getUser(selection.user.id, controller.signal)
@@ -57,26 +57,41 @@ export function useUsers(query: string) {
     return () => controller.abort();
   }, [selection]);
 
-  function openAction(action: UserAction, user: UserListItem) {
+  function openAction(next: UserSelection) {
     setDetails(null);
     setActionError(null);
-    setSelection({ action, user });
+    setSelection(next);
   }
 
   function closeAction() {
     if (!isSaving) setSelection(null);
   }
 
-  async function submitAction(input?: UpdateUserInput) {
+  async function resetPassword() {
+    if (selection?.action !== "edit" || isSaving) return;
+
+    setIsSaving(true);
+    setActionError(null);
+    try {
+      return await userService.resetPassword(selection.user.id);
+    } catch {
+      setActionError("request");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function submitAction(input?: UpdateUserInput | CreateUserInput) {
     if (!selection || isSaving) return;
 
-    const { action, user } = selection;
+    const { action } = selection;
     setIsSaving(true);
     setActionError(null);
 
     try {
-      if (action === "delete") await userService.deleteUser(user.id);
-      else if (action === "edit" && input) await userService.updateUser(user.id, input);
+      if (action === "create" && input && "password" in input) await userService.createUser(input);
+      else if (action === "delete") await userService.deleteUser(selection.user.id);
+      else if (action === "edit" && input) await userService.updateUser(selection.user.id, input);
       else return;
 
       setSelection(null);
@@ -99,5 +114,6 @@ export function useUsers(query: string) {
     openAction,
     closeAction,
     submitAction,
+    resetPassword,
   };
 }

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userRoutes from '../src/routes/user.routes.js';
 
-const { getUsers, getUser, updateUser, deleteUser } = vi.hoisted(() => {
+const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser } = vi.hoisted(() => {
   const action = (context: import('hono').Context) => Response.json({ id: context.req.param('id') });
   return {
     getUsers: vi.fn(() => Response.json({ users: [] })),
     getUser: vi.fn(action),
+    createUser: vi.fn(() => new Response(null, { status: 201 })),
     updateUser: vi.fn(action),
+    resetPassword: vi.fn(action),
     deleteUser: vi.fn(action),
   };
 });
@@ -15,7 +17,9 @@ vi.mock('../src/controllers/user.controller.js', () => ({
   UserController: class {
     getUsers = getUsers;
     getUser = getUser;
+    createUser = createUser;
     updateUser = updateUser;
+    resetPassword = resetPassword;
     deleteUser = deleteUser;
   },
 }));
@@ -47,9 +51,14 @@ describe('userRoutes', () => {
     expect(getUsers).toHaveBeenCalledOnce();
   });
 
-  it('does not register a POST route', async () => {
-    expect((await userRoutes.request('/', { method: 'POST' })).status).toBe(404);
-    expect(getUsers).not.toHaveBeenCalled();
+  it('protects and delegates user creation', async () => {
+    expect((await userRoutes.request('/', { method: 'POST' })).status).toBe(401);
+    expect(createUser).not.toHaveBeenCalled();
+
+    const response = await userRoutes.request('/', { method: 'POST', headers: { Cookie: 'auth_token=test' } });
+
+    expect(response.status).toBe(201);
+    expect(createUser).toHaveBeenCalledOnce();
   });
 });
 
@@ -67,4 +76,15 @@ it.each([
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ id: 'regular-user' });
   expect(handler).toHaveBeenCalledOnce();
+});
+
+it('protects and delegates POST /:id/reset-password', async () => {
+  const path = '/regular-user/reset-password';
+  expect((await userRoutes.request(path, { method: 'POST' })).status).toBe(401);
+  expect(resetPassword).not.toHaveBeenCalled();
+
+  const response = await userRoutes.request(path, { method: 'POST', headers: { Cookie: 'auth_token=test' } });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ id: 'regular-user' });
+  expect(resetPassword).toHaveBeenCalledOnce();
 });

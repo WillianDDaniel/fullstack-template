@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(navigator, "clipboard");
 });
 
 describe("UserActionDialog", () => {
@@ -30,6 +31,7 @@ describe("UserActionDialog", () => {
       error={null}
       saving={false}
       onClose={vi.fn()}
+      onResetPassword={vi.fn()}
       onSubmit={vi.fn()}
     />);
 
@@ -48,6 +50,7 @@ describe("UserActionDialog", () => {
       error="duplicate"
       saving={false}
       onClose={vi.fn()}
+      onResetPassword={vi.fn()}
       onSubmit={submit}
     />);
 
@@ -59,6 +62,72 @@ describe("UserActionDialog", () => {
     expect(submit).toHaveBeenCalledExactlyOnceWith({ name: "Updated Name", email: "updated@example.test" });
   });
 
+  it("collects name, email and the initial password when adding a user", async () => {
+    const submit = vi.fn().mockResolvedValue(undefined);
+    const view = await render(<UserActionDialog
+      selection={{ action: "create" }}
+      details={null}
+      error={null}
+      saving={false}
+      onClose={vi.fn()}
+      onResetPassword={vi.fn()}
+      onSubmit={submit}
+    />);
+
+    view.querySelector<HTMLInputElement>('input[name="name"]')!.value = "New User";
+    view.querySelector<HTMLInputElement>('input[name="email"]')!.value = "new@example.test";
+    view.querySelector<HTMLInputElement>('input[name="password"]')!.value = "initial-password";
+    await act(async () => view.querySelector("form")!.requestSubmit());
+
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      name: "New User", email: "new@example.test", password: "initial-password",
+    });
+  });
+
+  it("copies the reset password and removes it when the dialog closes", async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("Clipboard denied")).mockResolvedValueOnce(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const reset = vi.fn().mockResolvedValue("one-time-test-password");
+    const dialog = (
+      <UserActionDialog
+        selection={{ action: "edit", user }}
+        details={user}
+        error={null}
+        saving={false}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onResetPassword={reset}
+      />
+    );
+    const view = await render(dialog);
+    const button = Array.from(view.querySelectorAll("button")).find((item) => item.textContent === "Reset password")!;
+
+    expect(view.querySelector("input[readonly]")).toBeNull();
+    await act(async () => button.click());
+
+    expect(reset).toHaveBeenCalledOnce();
+    const field = view.querySelector<HTMLInputElement>("input[readonly]")!;
+    const copy = Array.from(view.querySelectorAll("button")).find((item) => item.textContent === "Copy")!;
+    expect(field.value).toBe("one-time-test-password");
+    expect(view.querySelector('[role="status"]')?.textContent).toContain("shown only once");
+    expect(button.disabled).toBe(true);
+
+    await act(async () => copy.click());
+    expect(field.selectionStart).toBe(0);
+    expect(field.selectionEnd).toBe(field.value.length);
+    expect(view.textContent).toContain("Password selected. Copy it manually.");
+
+    await act(async () => copy.click());
+    expect(writeText).toHaveBeenLastCalledWith("one-time-test-password");
+    expect(copy.textContent).toBe("Copied");
+
+    await render(null);
+    await render(dialog);
+
+    expect(view.querySelector("input[readonly]")).toBeNull();
+    expect(reset).toHaveBeenCalledOnce();
+  });
+
   it("waits for confirmation before submitting a deletion", async () => {
     const close = vi.fn();
     const submit = vi.fn().mockResolvedValue(undefined);
@@ -68,6 +137,7 @@ describe("UserActionDialog", () => {
       error={null}
       saving={false}
       onClose={close}
+      onResetPassword={vi.fn()}
       onSubmit={submit}
     />);
 
