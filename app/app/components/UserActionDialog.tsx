@@ -22,6 +22,7 @@ export function UserActionDialog({ selection, details, error, saving, onClose, o
   const [copyStatus, setCopyStatus] = useState<"copied" | "manual">();
   const { action } = selection;
   const editingFields = action === "create" || (action === "edit" && details !== null);
+
   const titles = {
     create: t("users.actions.addUser", { defaultValue: "Add user" }),
     view: t("users.actions.viewTitle", { defaultValue: "User details" }),
@@ -104,9 +105,9 @@ export function UserActionDialog({ selection, details, error, saving, onClose, o
         {action === "view" && details && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-3">
             <dt className="text-neutral-400">{t("users.name", { defaultValue: "Name" })}</dt>
-            <dd className="break-words">{details.name}</dd>
+            <dd className="wrap-break-word">{details.name}</dd>
             <dt className="text-neutral-400">{t("users.email", { defaultValue: "Email" })}</dt>
-            <dd className="break-words">{details.email}</dd>
+            <dd className="wrap-break-word">{details.email}</dd>
             <dt className="text-neutral-400">{t("users.role", { defaultValue: "Role" })}</dt>
             <dd>{t("users.roles.regular", { defaultValue: "Regular" })}</dd>
             <dt className="text-neutral-400">{t("users.actions.status", { defaultValue: "Status" })}</dt>
