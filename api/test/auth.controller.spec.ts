@@ -6,8 +6,7 @@ import { AuthController } from '../src/controllers/auth.controller.js';
 import type { JwtPayload } from '../src/types/auth.js';
 
 const repository = vi.hoisted(() => ({
-  findByEmail: vi.fn(),
-  emailExists: vi.fn(),
+  findUserByEmail: vi.fn(),
   create: vi.fn(),
   findById: vi.fn(),
   incrementSessionVersion: vi.fn(),
@@ -15,8 +14,7 @@ const repository = vi.hoisted(() => ({
 
 vi.mock('../src/repositories/user.repository.js', () => ({
   UserRepository: class {
-    findByEmail = repository.findByEmail;
-    emailExists = repository.emailExists;
+    findUserByEmail = repository.findUserByEmail;
     create = repository.create;
     findById = repository.findById;
     incrementSessionVersion = repository.incrementSessionVersion;
@@ -66,7 +64,7 @@ describe('AuthController.login', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ key: 'validationerror' });
-    expect(repository.findByEmail).not.toHaveBeenCalled();
+    expect(repository.findUserByEmail).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -75,7 +73,7 @@ describe('AuthController.login', () => {
     { scenario: 'locked user', account: { ...user, lockUntil: new Date('2099-01-01') } },
     { scenario: 'incorrect password', account: { ...user, passwordHash: bcrypt.hashSync('other-password', 4) } },
   ])('rejects $scenario without issuing a cookie', async ({ account }) => {
-    repository.findByEmail.mockResolvedValueOnce(account);
+    repository.findUserByEmail.mockResolvedValueOnce(account);
 
     const response = await post('/login', credentials);
 
@@ -89,7 +87,7 @@ describe('AuthController.login', () => {
     { rememberMe: true, seconds: 2_592_000 },
   ])('issues the expected session when rememberMe is $rememberMe', async ({ rememberMe, seconds }) => {
     vi.stubEnv('NODE_ENV', 'production');
-    repository.findByEmail.mockResolvedValueOnce(user);
+    repository.findUserByEmail.mockResolvedValueOnce(user);
     const startedAt = Math.floor(Date.now() / 1000);
 
     const response = await post('/login', { ...credentials, rememberMe });
@@ -122,21 +120,22 @@ describe('AuthController.register', () => {
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ key: 'validationerror' });
-    expect(repository.emailExists).not.toHaveBeenCalled();
+    expect(repository.findUserByEmail).not.toHaveBeenCalled();
   });
 
   it('rejects an email that is already in use', async () => {
-    repository.emailExists.mockResolvedValueOnce(true);
+    repository.findUserByEmail.mockResolvedValueOnce(user);
 
-    const response = await post('/register', registration);
+    const response = await post('/register', { ...registration, email: `  ${user.email.toUpperCase()}  ` });
 
     expect(response.status).toBe(409);
+    expect(repository.findUserByEmail).toHaveBeenCalledExactlyOnceWith(user.email);
     expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
     expect(repository.create).not.toHaveBeenCalled();
   });
 
   it('returns a conflict when the repository detects a concurrent duplicate', async () => {
-    repository.emailExists.mockResolvedValueOnce(false);
+    repository.findUserByEmail.mockResolvedValueOnce(null);
     repository.create.mockResolvedValueOnce(false);
 
     const response = await post('/register', registration);
@@ -146,7 +145,7 @@ describe('AuthController.register', () => {
   });
 
   it('creates an account with a hashed password', async () => {
-    repository.emailExists.mockResolvedValueOnce(false);
+    repository.findUserByEmail.mockResolvedValueOnce(null);
     repository.create.mockResolvedValueOnce(true);
 
     const response = await post('/register', registration);

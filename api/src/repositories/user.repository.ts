@@ -2,24 +2,14 @@ import type { User } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 
 export class UserRepository {
-  async findByEmail(email: string): Promise<User | null> {
-    const user = await prisma.user.findUnique({ where: { email } });
-    const normalizedEmail = email.toLowerCase();
-
-    if (user || email === normalizedEmail) return user;
+  async findUserByEmail(email: string): Promise<User | null> {
+    const normalizedEmail = email.trim().toLowerCase();
     return prisma.user.findUnique({ where: { email: normalizedEmail } });
   }
 
-  async emailExists(email: string): Promise<boolean> {
-    const [{ exists }] = await prisma.$queryRaw<{ exists: boolean }[]>`
-      SELECT EXISTS (SELECT 1 FROM "users" WHERE LOWER("email") = ${email})
-    `;
-
-    return exists;
-  }
-
   async create(data: Pick<User, 'name' | 'email' | 'passwordHash'>): Promise<boolean> {
-    const { count } = await prisma.user.createMany({ data, skipDuplicates: true });
+    const normalizedData = { ...data, email: data.email.trim().toLowerCase() };
+    const { count } = await prisma.user.createMany({ data: normalizedData, skipDuplicates: true });
     return count === 1;
   }
 

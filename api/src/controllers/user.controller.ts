@@ -16,8 +16,6 @@ export class UserController {
 
     const users = await userRepository.getUsers();
 
-    return c.json({
-      users: users.map(({ name, email }) => ({ name, email })),
-    });
+    return c.json({users: users.map(({ name, email }) => ({ name, email }))});
   }
 }

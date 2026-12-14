@@ -20,7 +20,7 @@ export class AuthController {
       return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
     }
 
-    const user = await userRepository.findByEmail(parsed.data.email);
+    const user = await userRepository.findUserByEmail(parsed.data.email);
 
     if (!user) return c.json({ key: 'invalidcredentials', message: 'Invalid credentials' }, 401);
     if (!user.isActive) return c.json({ key: 'invalidcredentials', message: 'Invalid credentials' }, 401);
@@ -65,18 +65,17 @@ export class AuthController {
 
   async register(c: Context) {
     const body = await c.req.json().catch(() => null);
-    const parsed = registerSchema.safeParse(body);
 
-    if (!parsed.success) {
-      return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
-    }
+    const parsed = registerSchema.safeParse(body);
+    if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
 
     const { name, email, password } = parsed.data;
-    if (await userRepository.emailExists(email)) {
-      return c.json({ key: 'emailalreadyinuse', message: 'Email already in use' }, 409);
-    }
+
+    const existingUser = await userRepository.findUserByEmail(email);
+    if (existingUser) return c.json({ key: 'emailalreadyinuse', message: 'Email already in use' }, 409);
 
     const passwordHash = await bcrypt.hash(password, 10);
+
     if (!(await userRepository.create({ name, email, passwordHash }))) {
       return c.json({ key: 'emailalreadyinuse', message: 'Email already in use' }, 409);
     }

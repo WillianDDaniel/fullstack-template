@@ -12,6 +12,10 @@ describe('loginSchema', () => {
     expect(loginSchema.parse({ ...credentials, rememberMe: true }).rememberMe).toBe(true);
   });
 
+  it('trims the email before validating it', () => {
+    expect(loginSchema.parse({ ...credentials, email: `  ${credentials.email}  ` }).email).toBe(credentials.email);
+  });
+
   it('rejects an invalid email or a short password', () => {
     expect(loginSchema.safeParse({ ...credentials, email: 'invalid' }).success).toBe(false);
     expect(loginSchema.safeParse({ ...credentials, password: 'short' }).success).toBe(false);

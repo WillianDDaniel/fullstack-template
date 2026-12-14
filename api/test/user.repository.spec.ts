@@ -4,7 +4,6 @@ import { UserRepository } from '../src/repositories/user.repository.js';
 const { prisma } = vi.hoisted(() => ({
   prisma: {
     user: { findUnique: vi.fn(), findMany: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
-    $queryRaw: vi.fn(),
   },
 }));
 
@@ -18,35 +17,18 @@ describe('UserRepository', () => {
     vi.resetAllMocks();
   });
 
-  it('tries the supplied email before normalizing it', async () => {
+  it('looks up an email in lowercase without surrounding whitespace', async () => {
     prisma.user.findUnique.mockResolvedValueOnce(user);
 
-    await expect(repository.findByEmail(user.email.toUpperCase())).resolves.toEqual(user);
-    expect(prisma.user.findUnique).toHaveBeenCalledExactlyOnceWith({ where: { email: user.email.toUpperCase() } });
+    await expect(repository.findUserByEmail(`  ${user.email.toUpperCase()}  `)).resolves.toEqual(user);
+    expect(prisma.user.findUnique).toHaveBeenCalledExactlyOnceWith({ where: { email: user.email } });
   });
 
-  it('retries with the normalized email only when necessary', async () => {
-    prisma.user.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce(user);
-
-    await expect(repository.findByEmail(user.email.toUpperCase())).resolves.toEqual(user);
-    expect(prisma.user.findUnique).toHaveBeenNthCalledWith(2, { where: { email: user.email } });
-  });
-
-  it('returns null without retrying a missing lowercase email', async () => {
+  it('returns null when the normalized email is not registered', async () => {
     prisma.user.findUnique.mockResolvedValueOnce(null);
 
-    await expect(repository.findByEmail(user.email)).resolves.toBeNull();
-    expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([true, false])('returns %s from the case-insensitive email lookup', async (exists) => {
-    prisma.$queryRaw.mockResolvedValueOnce([{ exists }]);
-
-    await expect(repository.emailExists(user.email)).resolves.toBe(exists);
-    expect(prisma.$queryRaw).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.stringContaining('LOWER("email")')]),
-      user.email,
-    );
+    await expect(repository.findUserByEmail(user.email)).resolves.toBeNull();
+    expect(prisma.user.findUnique).toHaveBeenCalledExactlyOnceWith({ where: { email: user.email } });
   });
 
   it.each([{ count: 1, created: true }, { count: 0, created: false }])(
@@ -55,7 +37,7 @@ describe('UserRepository', () => {
       const data = { name: user.name, email: user.email, passwordHash: user.passwordHash };
       prisma.user.createMany.mockResolvedValueOnce({ count });
 
-      await expect(repository.create(data)).resolves.toBe(created);
+      await expect(repository.create({ ...data, email: `  ${user.email.toUpperCase()}  ` })).resolves.toBe(created);
       expect(prisma.user.createMany).toHaveBeenCalledWith({ data, skipDuplicates: true });
     },
   );

@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../src/lib/prisma.js';
 
 async function main() {
-  const email = process.env.SEED_USER_EMAIL;
+  const email = process.env.SEED_USER_EMAIL?.trim().toLowerCase();
   const password = process.env.SEED_USER_PASSWORD;
   const name = process.env.SEED_USER_NAME || 'Admin';
 
