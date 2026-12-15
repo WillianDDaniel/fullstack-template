@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { AuthField } from "../../components/AuthField";
+import { useAuth } from "../../hooks/useAuth";
 import i18n from "../../i18n";
-import { authService } from "../../services/authService";
 
 export function meta() {
   return [
@@ -14,37 +14,17 @@ export function meta() {
 
 export default function Login() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { state } = useLocation();
+  const { login, isLoggingIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const title = t("login.title", { defaultValue: "Log in" });
   let submitLabel = title;
-  if (loading) submitLabel = t("login.submitting", { defaultValue: "Logging in…" });
+  if (isLoggingIn) submitLabel = t("login.submitting", { defaultValue: "Logging in…" });
 
-  async function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setLoading(true);
-
-    try {
-      const data = await authService.login(email, password, rememberMe);
-      if (data.user) {
-        navigate("/", { replace: true });
-      }
-    } catch (error) {
-      const response = (error as Error | null)?.cause;
-      if (!(response instanceof Response)) return;
-
-      const { key, message } = await response.json();
-      setError(t(key, { defaultValue: message }));
-    } finally {
-      setLoading(false);
-    }
+    void login({ email, password, rememberMe });
   }
 
   return (
@@ -66,16 +46,6 @@ export default function Login() {
       <section aria-labelledby="auth-heading" className="grid min-w-0 place-items-center px-6 py-10 sm:px-10">
         <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-5">
           <h1 id="auth-heading" className="mb-8 text-3xl font-semibold tracking-tight">{title}</h1>
-          {error && (
-            <div role="alert" className="rounded-lg border border-red-900/70 bg-red-950/40 px-3.5 py-2.5 text-sm text-red-200">
-              {error}
-            </div>
-          )}
-          {!error && state?.accountCreated && (
-            <p role="status" className="text-sm text-neutral-300">
-              {t("register.success", { defaultValue: "Account created. You can now log in." })}
-            </p>
-          )}
           <AuthField
             name="email"
             type="email"
@@ -106,7 +76,7 @@ export default function Login() {
           </label>
           <button
             type="submit"
-            disabled={loading}
+            disabled={isLoggingIn}
             className="mt-1 w-full cursor-pointer rounded-lg bg-neutral-100 px-4 py-3 text-sm font-semibold text-neutral-950 transition-colors hover:bg-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-wait disabled:opacity-50"
           >
             {submitLabel}

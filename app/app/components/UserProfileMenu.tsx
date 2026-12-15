@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { useLogout } from "../hooks/useLogout";
+import { useAuth } from "../hooks/useAuth";
 
 type UserProfileMenuProps = {
   user: User;
@@ -16,7 +16,7 @@ export function UserProfileMenu({ user, expanded, children }: UserProfileMenuPro
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const { logout, isLoggingOut, hasLogoutError } = useLogout();
+  const { logout, isLoggingOut } = useAuth();
   const open = anchor !== null && anchor.expanded === expanded;
 
   useEffect(() => {
@@ -100,11 +100,6 @@ export function UserProfileMenu({ user, expanded, children }: UserProfileMenuPro
           ? t("profile.loggingOut", { defaultValue: "Logging out…" })
           : t("profile.logout", { defaultValue: "Log out" })}
       </button>
-      {hasLogoutError && (
-        <p role="alert" className="px-2 py-1 text-xs text-red-300">
-          {t("profile.logoutError", { defaultValue: "Could not log out. Please try again." })}
-        </p>
-      )}
     </div>
   );
 

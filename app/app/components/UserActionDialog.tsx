@@ -1,19 +1,20 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthField } from "~/components/AuthField";
+import { Notifications } from "~/components/Notifications";
 import type { UserSelection } from "~/hooks/useUsers";
 
 type UserActionDialogProps = {
   selection: UserSelection;
   details: UserDetails | null;
-  error: "duplicate" | "request" | null;
+  detailsError?: string;
   saving: boolean;
   onClose: () => void;
   onResetPassword: () => Promise<string | undefined>;
   onSubmit: (input?: UpdateUserInput | CreateUserInput) => Promise<void>;
 };
 
-export function UserActionDialog({ selection, details, error, saving, onClose, onSubmit, onResetPassword }: UserActionDialogProps) {
+export function UserActionDialog({ selection, details, detailsError, saving, onClose, onSubmit, onResetPassword }: UserActionDialogProps) {
   const { t, i18n } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
@@ -96,7 +97,7 @@ export function UserActionDialog({ selection, details, error, saving, onClose, o
           </p>
         )}
 
-        {(action === "view" || action === "edit") && !details && !error && (
+        {(action === "view" || action === "edit") && !details && !detailsError && (
           <p role="status" className="text-neutral-400">
             {t("users.actions.loading", { defaultValue: "Loading user…" })}
           </p>
@@ -185,11 +186,9 @@ export function UserActionDialog({ selection, details, error, saving, onClose, o
           </div>
         )}
 
-        {error && (
+        {detailsError && (
           <p role="alert" className="text-neutral-300">
-            {error === "duplicate"
-              ? t("users.actions.emailInUse", { defaultValue: "Email already in use." })
-              : t("users.actions.requestError", { defaultValue: "Could not complete the action. Please try again." })}
+            {detailsError}
           </p>
         )}
 
@@ -206,6 +205,7 @@ export function UserActionDialog({ selection, details, error, saving, onClose, o
           )}
         </div>
       </form>
+      <Notifications />
     </dialog>
   );
 }

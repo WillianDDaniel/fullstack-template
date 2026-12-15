@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { Notifications } from "../app/components/Notifications";
 import Users from "../app/routes/admin/users";
 import "../app/i18n";
 import { render } from "./render";
@@ -180,5 +181,39 @@ describe("Users page", () => {
     const view = await render(<RouterProvider router={router} />);
 
     expect(view.querySelector('[role="alert"]')?.textContent).toBe("An unexpected error occurred.");
+  });
+
+  it("shows a create error inside the dialog and confirmation after a successful retry", async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.open = true; },
+    });
+    try {
+      vi.stubGlobal("fetch", vi.fn()
+        .mockResolvedValueOnce(Response.json(data))
+        .mockResolvedValueOnce(Response.json({ key: "emailalreadyinuse", message: "Email already in use" }, { status: 409 }))
+        .mockResolvedValueOnce(Response.json({ key: "usercreated", message: "User created" }, { status: 201 }))
+        .mockResolvedValueOnce(Response.json(data)));
+      const view = await render(<><RouterProvider router={createUsersRouter()} /><Notifications /></>);
+      await act(async () => view.querySelector<HTMLButtonElement>("header button")!.click());
+
+      const dialog = view.querySelector("dialog")!;
+      const form = dialog.querySelector("form")!;
+      form.querySelector<HTMLInputElement>('input[name="name"]')!.value = "New User";
+      form.querySelector<HTMLInputElement>('input[name="email"]')!.value = "new@example.test";
+      form.querySelector<HTMLInputElement>('input[name="password"]')!.value = "test-password";
+      await act(async () => form.requestSubmit());
+      await act(async () => vi.waitFor(() => {
+        expect(dialog.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toBe("Email already in use.");
+      }));
+
+      await act(async () => form.requestSubmit());
+      expect(view.querySelector("dialog")).toBeNull();
+      await act(async () => vi.waitFor(() => {
+        expect(view.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toBe("User created.");
+      }));
+    } finally {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    }
   });
 });

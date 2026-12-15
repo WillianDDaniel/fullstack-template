@@ -28,7 +28,6 @@ describe("UserActionDialog", () => {
     const view = await render(<UserActionDialog
       selection={{ action: "view", user }}
       details={user}
-      error={null}
       saving={false}
       onClose={vi.fn()}
       onResetPassword={vi.fn()}
@@ -47,7 +46,6 @@ describe("UserActionDialog", () => {
     const view = await render(<UserActionDialog
       selection={{ action: "edit", user }}
       details={user}
-      error="duplicate"
       saving={false}
       onClose={vi.fn()}
       onResetPassword={vi.fn()}
@@ -58,7 +56,6 @@ describe("UserActionDialog", () => {
     view.querySelector<HTMLInputElement>('input[name="email"]')!.value = "updated@example.test";
     await act(async () => view.querySelector("form")!.requestSubmit());
 
-    expect(view.querySelector('[role="alert"]')?.textContent).toBe("Email already in use.");
     expect(submit).toHaveBeenCalledExactlyOnceWith({ name: "Updated Name", email: "updated@example.test" });
   });
 
@@ -67,7 +64,6 @@ describe("UserActionDialog", () => {
     const view = await render(<UserActionDialog
       selection={{ action: "create" }}
       details={null}
-      error={null}
       saving={false}
       onClose={vi.fn()}
       onResetPassword={vi.fn()}
@@ -92,7 +88,6 @@ describe("UserActionDialog", () => {
       <UserActionDialog
         selection={{ action: "edit", user }}
         details={user}
-        error={null}
         saving={false}
         onClose={vi.fn()}
         onSubmit={vi.fn()}
@@ -134,7 +129,6 @@ describe("UserActionDialog", () => {
     const view = await render(<UserActionDialog
       selection={{ action: "delete", user }}
       details={null}
-      error={null}
       saving={false}
       onClose={close}
       onResetPassword={vi.fn()}

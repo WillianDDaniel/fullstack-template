@@ -1,7 +1,7 @@
 import { useState, type ComponentPropsWithoutRef } from "react";
 import { useTranslation } from "react-i18next";
 
-type AuthFieldProps = Pick<ComponentPropsWithoutRef<"input">, "type" | "autoComplete" | "placeholder" | "defaultValue" | "value" | "onChange"> & {
+type AuthFieldProps = Pick<ComponentPropsWithoutRef<"input">, "type" | "autoComplete" | "placeholder" | "defaultValue" | "value" | "onChange" | "aria-invalid" | "aria-describedby"> & {
   name: string;
   label: string;
 };

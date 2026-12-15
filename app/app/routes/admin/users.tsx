@@ -15,7 +15,7 @@ export default function Users() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.toString();
 
-  const { activeResult, selection, details, actionError, isSaving, openAction, closeAction, submitAction, resetPassword } = useUsers(query);
+  const { activeResult, selection, details, detailsError, isSaving, openAction, closeAction, submitAction, resetPassword } = useUsers(query);
   const users = activeResult?.data?.users ?? [];
   const { page, total, totalPages } = activeResult?.data?.pagination ?? { page: 1, total: 0, totalPages: 1 };
   const search = searchParams.get("q") ?? "";
@@ -73,7 +73,7 @@ export default function Users() {
 
   const tableMessages = {
     loading: t("users.loading", { defaultValue: "Loading users…" }),
-    error: t("errors.unexpected", { defaultValue: "An unexpected error occurred." }),
+    error: activeResult?.error ?? t("errors.unexpectederror", { defaultValue: "An unexpected error occurred." }),
     empty: t("users.empty", { defaultValue: "No users found." }),
   };
 
@@ -188,7 +188,7 @@ export default function Users() {
         <UserActionDialog
           selection={selection}
           details={details}
-          error={actionError}
+          detailsError={detailsError}
           saving={isSaving}
           onClose={closeAction}
           onSubmit={submitAction}

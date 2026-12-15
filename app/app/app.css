@@ -13,3 +13,29 @@ body {
     color-scheme: dark;
   }
 }
+
+.app-toaster[data-sonner-toaster][data-sonner-theme="dark"] {
+  --normal-bg: var(--color-neutral-900);
+  --normal-bg-hover: var(--color-neutral-800);
+  --normal-border: var(--color-neutral-700);
+  --normal-border-hover: var(--color-neutral-600);
+  --normal-text: var(--color-neutral-100);
+  font-family: var(--font-sans);
+}
+
+body:has(dialog[open] .app-toaster) > section > .app-toaster {
+  display: none;
+}
+
+.app-toaster [data-type="success"] [data-icon] {
+  color: var(--color-emerald-300);
+}
+
+.app-toaster [data-type="error"] [data-icon] {
+  color: var(--color-red-300);
+}
+
+.app-toaster [data-close-button]:focus-visible {
+  outline: 2px solid var(--color-sky-400);
+  outline-offset: 2px;
+}

@@ -3,6 +3,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { Notifications } from "../app/components/Notifications";
 import Login from "../app/routes/public/login";
 import { authService } from "../app/services/authService";
 import { render } from "./render";
@@ -20,6 +21,7 @@ describe("Login page", () => {
 
   it("submits the form with remember-me selected and navigates after successful login", async () => {
     const login = vi.spyOn(authService, "login").mockResolvedValue({
+      key: "loggedin", message: "Logged in",
       user: { id: "test-user", name: "Test User", email: "user@example.test" },
     });
     const view = await render(
@@ -48,16 +50,19 @@ describe("Login page", () => {
     expect(view.querySelector("h1")?.textContent).toBe("Home route");
   });
 
-  it("renders the message returned by the API on a failed login", async () => {
-    vi.spyOn(authService, "login").mockRejectedValue(new Error("Login failed", {
-      cause: Response.json({ key: "invalidcredentials", message: "Invalid credentials" }, { status: 401 }),
-    }));
-    const view = await render(<MemoryRouter><Login /></MemoryRouter>);
+  it.each([
+    { key: "invalidcredentials", message: "Invalid credentials", expected: "Invalid credentials." },
+    { key: "test-untranslated", message: "Untranslated server message", expected: "Untranslated server message" },
+  ])("uses the API feedback for $key after a failed login", async ({ key, message, expected }) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ key, message }, { status: 401 })));
+    const view = await render(<MemoryRouter><Login /><Notifications /></MemoryRouter>);
 
     await act(async () => {
       view.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
 
-    expect(view.querySelector('[role="alert"]')?.textContent).toBe("Invalid credentials");
+    await act(async () => vi.waitFor(() => {
+      expect(view.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toBe(expected);
+    }));
   });
 });

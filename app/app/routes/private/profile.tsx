@@ -4,7 +4,7 @@ import { useProfile } from "~/hooks/useProfile";
 
 export default function Profile() {
   const { t } = useTranslation();
-  const { user, pending, profileStatus, passwordError, saveProfile, changePassword } = useProfile();
+  const { user, pending, saveProfile, changePassword } = useProfile();
 
   if (!user) return null;
 
@@ -49,18 +49,6 @@ export default function Profile() {
           </label>
         </div>
 
-        {profileStatus === "saved" && (
-          <p role="status" className="text-sm text-neutral-300">
-            {t("profile.saved", { defaultValue: "Profile updated." })}
-          </p>
-        )}
-
-        {profileStatus === "error" && (
-          <p role="alert" className="text-sm text-neutral-300">
-            {t("profile.saveError", { defaultValue: "Could not update your profile." })}
-          </p>
-        )}
-
         <div className="flex justify-end mt-8">
           <button type="submit" disabled={pending !== null} className={buttonClass}>
             {t("profile.save", { defaultValue: "Save profile" })}
@@ -99,14 +87,6 @@ export default function Profile() {
             label={t("profile.newPassword", { defaultValue: "New password" })}
           />
         </div>
-
-        {passwordError && (
-          <p role="alert" className="text-sm text-neutral-300">
-            {passwordError === "incorrect"
-              ? t("profile.invalidPassword", { defaultValue: "Current password is incorrect." })
-              : t("profile.passwordError", { defaultValue: "Could not change your password." })}
-          </p>
-        )}
 
         <div className="flex justify-end mt-8">
           <button type="submit" disabled={pending !== null} className={buttonClass}>

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../app/errors/apiError";
 import { authService } from "../app/services/authService";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,11 +24,25 @@ describe("authService", () => {
     });
   });
 
-  it("preserves the API response when login fails", async () => {
+  it("reads a failed login response once and preserves its status and message", async () => {
     const response = Response.json({ key: "invalidcredentials", message: "Invalid credentials" }, { status: 401 });
+    const readBody = vi.spyOn(response, "json");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
 
-    await expect(authService.login(user.email, "invalid-password")).rejects.toHaveProperty("cause", response);
+    const login = authService.login(user.email, "invalid-password");
+    await expect(login).rejects.toBeInstanceOf(ApiError);
+    await expect(login).rejects.toMatchObject({
+      key: "invalidcredentials", status: 401, message: "Invalid credentials",
+    });
+    expect(readBody).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the status when the server returns an error without JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Unavailable", { status: 503 })));
+
+    await expect(authService.login(user.email, "test-password")).rejects.toMatchObject({
+      key: "unexpectederror", status: 503, message: "Unexpected error",
+    });
   });
 
   it("returns the user from an authenticated session", async () => {

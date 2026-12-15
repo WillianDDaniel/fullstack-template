@@ -9,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { Route } from "./+types/root";
+import { Notifications } from "./components/Notifications";
 import "./app.css";
 import "./i18n";
 
@@ -38,6 +39,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        <Notifications />
         <ScrollRestoration />
         <Scripts />
       </body>

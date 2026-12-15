@@ -1,27 +1,28 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 import { useAuth } from "~/contexts/authContext";
+import { handleApiError } from "~/errors/apiError";
 import { authService } from "~/services/authService";
 import { userService } from "~/services/userService";
 
 export function useProfile() {
+  const { t } = useTranslation();
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [pending, setPending] = useState<"profile" | "password" | null>(null);
-  const [profileStatus, setProfileStatus] = useState<"saved" | "error">();
-  const [passwordError, setPasswordError] = useState<"incorrect" | "request">();
 
   async function saveProfile(input: ProfileInput) {
     if (!user || pending) return;
 
     setPending("profile");
-    setProfileStatus(undefined);
     try {
-      const profile = await userService.updateProfile(input);
-      setUser({ ...user, ...profile });
-      setProfileStatus("saved");
-    } catch {
-      setProfileStatus("error");
+      const response = await userService.updateProfile(input);
+      setUser({ ...user, ...response.user });
+      toast.success(t(`success.${response.key}`, { defaultValue: response.message }));
+    } catch (error) {
+      handleApiError(error);
     } finally {
       setPending(null);
     }
@@ -31,17 +32,16 @@ export function useProfile() {
     if (pending) return;
 
     setPending("password");
-    setPasswordError(undefined);
     try {
-      await authService.changePassword(input);
+      const response = await authService.changePassword(input);
+      toast.success(t(`success.${response.key}`, { defaultValue: response.message }));
       void navigate("/login", { replace: true });
     } catch (error) {
-      const response = error instanceof Error ? error.cause : undefined;
-      setPasswordError(response instanceof Response && response.status === 403 ? "incorrect" : "request");
+      handleApiError(error);
     } finally {
       setPending(null);
     }
   }
 
-  return { user, pending, profileStatus, passwordError, saveProfile, changePassword };
+  return { user, pending, saveProfile, changePassword };
 }

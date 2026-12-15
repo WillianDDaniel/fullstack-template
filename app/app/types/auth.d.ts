@@ -3,8 +3,6 @@ type RegisterInput = { name: string; email: string; password: string; confirmPas
 
 type ChangePasswordInput = { currentPassword: string; newPassword: string };
 
-type AuthResponse = {
-  user?: Pick<User, "id" | "name" | "email">;
-  message?: string;
-  errors?: Partial<Record<keyof RegisterInput, string[]>>;
-};
+type ApiMessage = { key: string; message: string };
+
+type AuthResponse = ApiMessage & { user?: Pick<User, "id" | "name" | "email"> };

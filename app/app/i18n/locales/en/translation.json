@@ -2,6 +2,10 @@
   "app": {
     "name": "Full Stack Template"
   },
+  "notifications": {
+    "label": "Notifications",
+    "dismiss": "Dismiss notification"
+  },
   "auth": {
     "credit": "Developed by William Daniel · {{year}}",
     "showPassword": "Show password",
@@ -19,20 +23,15 @@
     "details": "Profile details",
     "name": "Name",
     "photoUrl": "Photo URL",
-    "saved": "Profile updated.",
-    "saveError": "Could not update your profile.",
     "save": "Save profile",
     "changePassword": "Change password",
     "signInAgain": "After changing your password, sign in again with your new one.",
     "currentPassword": "Current password",
     "newPassword": "New password",
-    "invalidPassword": "Current password is incorrect.",
-    "passwordError": "Could not change your password.",
     "menuLabel": "Profile options for {{name}}",
     "unknownInitials": "?",
     "logout": "Log out",
-    "loggingOut": "Logging out…",
-    "logoutError": "Could not log out. Please try again."
+    "loggingOut": "Logging out…"
   },
   "login": {
     "title": "Log in",
@@ -47,10 +46,7 @@
     "errors": {
       "requiredEmail": "Enter your email address.",
       "invalidEmail": "Enter a valid email address.",
-      "requiredPassword": "Enter your password.",
-      "invalidCredentials": "Incorrect email or password.",
-      "request": "Could not log in. Please try again.",
-      "connection": "Could not connect to the server."
+      "requiredPassword": "Enter your password."
     }
   },
   "register": {
@@ -60,15 +56,10 @@
     "confirmPassword": "Confirm password",
     "backToLogin": "Back to login",
     "submitting": "Creating account…",
-    "success": "Account created. You can now log in.",
     "errors": {
       "requiredName": "Enter your name.",
       "requiredConfirmation": "Confirm your password.",
-      "invalidName": "Enter a name of 1 to 100 characters.",
-      "passwordLength": "Use at least 15 characters and no more than 72 bytes.",
-      "passwordMismatch": "Passwords do not match.",
-      "emailInUse": "An account with this email already exists.",
-      "request": "Could not create your account. Please try again."
+      "passwordMismatch": "Passwords do not match."
     }
   },
   "panel": {
@@ -109,12 +100,11 @@
       "active": "Active",
       "inactive": "Inactive",
       "createdAt": "Created",
-      "emailInUse": "Email already in use.",
-      "requestError": "Could not complete the action. Please try again.",
       "close": "Close",
       "cancel": "Cancel",
       "save": "Save",
       "resetPassword": "Reset password",
+      "passwordReset": "Password reset.",
       "copyPassword": "Copy and save this password. It is shown only once.",
       "newPassword": "New password",
       "copy": "Copy",
@@ -127,6 +117,27 @@
     "routeTitle": "Error",
     "unexpected": "An unexpected error occurred.",
     "notFoundTitle": "404",
-    "notFound": "The requested page could not be found."
+    "notFound": "The requested page could not be found.",
+    "validationerror": "Invalid data.",
+    "invalidcredentials": "Invalid credentials.",
+    "emailalreadyinuse": "Email already in use.",
+    "unauthorized": "Unauthorized.",
+    "forbidden": "Access denied.",
+    "usernotfound": "User not found.",
+    "incorrectcurrentpassword": "Current password is incorrect.",
+    "sessionchanged": "Sign in again and retry.",
+    "noactivesession": "No active session.",
+    "unexpectederror": "An unexpected error occurred."
+  },
+  "success": {
+    "loggedin": "Logged in.",
+    "loggedout": "Logged out.",
+    "accountcreated": "Account created.",
+    "profileloaded": "Profile loaded.",
+    "profileupdated": "Profile updated.",
+    "passwordupdated": "Password changed.",
+    "usercreated": "User created.",
+    "userupdated": "User updated.",
+    "userdeleted": "User deleted."
   }
 }

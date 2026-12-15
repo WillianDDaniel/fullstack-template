@@ -78,7 +78,7 @@ describe("UserProfileMenu", () => {
   });
 
   it("calls logout from the profile menu and returns to the login route", async () => {
-    const logout = vi.spyOn(authService, "logout").mockResolvedValue(undefined);
+    const logout = vi.spyOn(authService, "logout").mockResolvedValue({ key: "loggedout", message: "Logged out" });
     const view = await render(
       <MemoryRouter>
         <Routes>

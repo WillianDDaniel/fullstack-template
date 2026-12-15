@@ -107,6 +107,7 @@ export class AuthController {
 
   async changePassword(c: Context) {
     const { id, sessionVersion } = c.get('jwtPayload') as JwtPayload;
+
     const parsed = changePasswordSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
 

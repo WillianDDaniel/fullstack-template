@@ -1,9 +1,11 @@
+import { ApiError } from "~/errors/apiError";
+
 interface IAuthService {
   login(email: string, password: string, rememberMe?: boolean): Promise<AuthResponse>;
-  register(input: RegisterInput): Promise<AuthResponse>;
-  logout(): Promise<void>;
+  register(input: RegisterInput): Promise<ApiMessage>;
+  logout(): Promise<ApiMessage>;
   me(): Promise<User | null>;
-  changePassword(input: ChangePasswordInput): Promise<void>;
+  changePassword(input: ChangePasswordInput): Promise<ApiMessage>;
 }
 
 class AuthService implements IAuthService {
@@ -18,12 +20,15 @@ class AuthService implements IAuthService {
       body: JSON.stringify(input),
     });
 
-    if (!response.ok) throw new Error("Login failed", { cause: response });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(data?.key ?? "unexpectederror", response.status, data?.message ?? "Unexpected error");
+    }
 
     return response.json();
   }
 
-  async register(input: RegisterInput): Promise<AuthResponse> {
+  async register(input: RegisterInput): Promise<ApiMessage> {
     const response = await fetch("/api/auth/register", {
       method: "POST",
       headers: {
@@ -33,17 +38,25 @@ class AuthService implements IAuthService {
       body: JSON.stringify(input),
     });
 
-    if (!response.ok) throw new Error("Registration failed", { cause: response });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(data?.key ?? "unexpectederror", response.status, data?.message ?? "Unexpected error");
+    }
 
     return response.json();
   }
 
-  async logout() {
+  async logout(): Promise<ApiMessage> {
     const response = await fetch("/api/auth/logout", {
       method: "POST",
     });
 
-    if (!response.ok) throw new Error("Logout failed");
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(data?.key ?? "unexpectederror", response.status, data?.message ?? "Unexpected error");
+    }
+
+    return response.json();
   }
 
   async me(): Promise<User | null> {
@@ -58,7 +71,7 @@ class AuthService implements IAuthService {
     return user;
   }
 
-  async changePassword(input: ChangePasswordInput): Promise<void> {
+  async changePassword(input: ChangePasswordInput): Promise<ApiMessage> {
     const response = await fetch("/api/auth/password", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -66,7 +79,12 @@ class AuthService implements IAuthService {
       body: JSON.stringify(input),
     });
 
-    if (!response.ok) throw new Error("Password change failed", { cause: response });
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new ApiError(data?.key ?? "unexpectederror", response.status, data?.message ?? "Unexpected error");
+    }
+
+    return response.json();
   }
 }
 
