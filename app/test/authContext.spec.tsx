@@ -37,4 +37,8 @@ describe("AuthProvider", () => {
 
     expect(view.textContent).toBe("No session");
   });
+
+  it("throws an error when useAuth is called outside AuthProvider", async () => {
+    await expect(render(<SessionStatus />)).rejects.toThrow("useAuth must be used inside AuthProvider");
+  });
 });

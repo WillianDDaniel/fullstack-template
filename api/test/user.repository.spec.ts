@@ -83,6 +83,17 @@ describe('UserRepository', () => {
     });
   });
 
+  it('updates without normalizing when email is undefined', async () => {
+    const where = { id: user.id } as const;
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 1 });
+
+    await expect(repository.updateUser(where, { name: user.name, avatarUrl: 'https://example.test/pic.png' })).resolves.toBe(true);
+    expect(prisma.user.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where,
+      data: { name: user.name, avatarUrl: 'https://example.test/pic.png' },
+    });
+  });
+
   it('returns false when the specified user and role do not match a deletion', async () => {
     const where = { id: user.id, role: 'REGULAR' } as const;
     prisma.user.deleteMany.mockResolvedValueOnce({ count: 0 });

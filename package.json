@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "npm --prefix app run build && mkdir -p api/public app/.react-router && (cd app/build/client && find . -type f -print0 | LC_ALL=C sort -z) > app/.react-router/public-files.next && touch app/.react-router/public-files && cp -R app/build/client/. api/public/ && (cd api/public && LC_ALL=C comm -z -23 ../../app/.react-router/public-files ../../app/.react-router/public-files.next | xargs -0 -r rm -f --) && mv app/.react-router/public-files.next app/.react-router/public-files",
+    "test:coverage": "npm --prefix api run test:coverage && npm --prefix app run test:coverage",
     "dev": "concurrently -n api,app -c cyan,magenta \"npm --prefix api run dev\" \"npm --prefix app run dev\""
   },
   "devDependencies": {

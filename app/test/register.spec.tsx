@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Notifications } from "../app/components/Notifications";
-import Register from "../app/routes/public/register";
+import Register, { meta } from "../app/routes/public/register";
 import { authService } from "../app/services/authService";
 import { render } from "./render";
 
@@ -59,5 +59,72 @@ describe("Register page", () => {
 
     expect(view.querySelector('[role="alert"]')?.textContent).toBe("Passwords do not match.");
     expect(register).not.toHaveBeenCalled();
+
+    const passwordInput = view.querySelector<HTMLInputElement>('input[name="password"]')!;
+    const confirmInput = view.querySelector<HTMLInputElement>('input[name="confirmPassword"]')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(passwordInput, "new-pass");
+      passwordInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+
+    await act(async () => view.querySelector("form")!.requestSubmit());
+    expect(view.querySelector('[role="alert"]')).not.toBeNull();
+
+    await act(async () => {
+      setValue.call(confirmInput, "new-pass2");
+      confirmInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("exports route meta", () => {
+    const tags = meta();
+    expect(tags).toEqual([
+      { title: "Create account" },
+      { name: "description", content: "Create your account." },
+    ]);
+  });
+
+  it("displays loading state while registration is in progress", async () => {
+    let resolveRegister: (val: any) => void;
+    const registerPromise = new Promise((resolve) => { resolveRegister = resolve; });
+    vi.spyOn(authService, "register").mockReturnValue(registerPromise as any);
+
+    const view = await render(<MemoryRouter><Register /></MemoryRouter>);
+    const submitBtn = view.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submitBtn.textContent).toBe("Create account");
+
+    for (const [name, value] of Object.entries(input)) {
+      view.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value = value;
+    }
+    await act(async () => {
+      view.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(submitBtn.textContent).toBe("Creating account…");
+
+    await act(async () => {
+      resolveRegister!({ key: "accountcreated", message: "Account created" });
+      await registerPromise;
+    });
+  });
+
+  it("handles empty form data with fallback defaults", async () => {
+    const register = vi.spyOn(authService, "register").mockResolvedValue({ key: "accountcreated", message: "Account created" });
+    const view = await render(<MemoryRouter><Register /></MemoryRouter>);
+    const form = view.querySelector("form")!;
+    form.innerHTML = "";
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(register).toHaveBeenCalledWith({
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+    });
   });
 });

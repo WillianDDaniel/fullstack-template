@@ -66,6 +66,29 @@ afterEach(() => {
 });
 
 describe('AuthController.login', () => {
+  it('handles invalid json body safely', async () => {
+    const response = await app.request('/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
+  it('allows login when lockUntil is in the past', async () => {
+    repository.findUserByEmail.mockResolvedValueOnce({
+      ...user,
+      lockUntil: new Date('2020-01-01'),
+    });
+
+    const response = await post('/login', credentials);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ key: 'loggedin' });
+  });
+
   it('rejects invalid data before looking up a user', async () => {
     const response = await post('/login', { ...credentials, email: 'invalid' });
 
@@ -122,6 +145,17 @@ describe('AuthController.login', () => {
 });
 
 describe('AuthController.register', () => {
+  it('handles invalid json body safely', async () => {
+    const response = await app.request('/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{not-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
   it('rejects invalid registration data before accessing the repository', async () => {
     const response = await post('/register', { ...registration, confirmPassword: 'other-password' });
 
@@ -176,6 +210,18 @@ describe('AuthController.me', () => {
     expect(repository.findById).not.toHaveBeenCalled();
   });
 
+  it('rejects requests when payload has no id', async () => {
+    const customApp = new Hono<{ Variables: { jwtPayload: Partial<JwtPayload> } }>();
+    customApp.get('/me', (context) => {
+      context.set('jwtPayload', {});
+      return controller.me(context as any);
+    });
+
+    const response = await customApp.request('/me');
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ key: 'unauthorized' });
+  });
+
   it('returns 404 when the account no longer exists', async () => {
     repository.findById.mockResolvedValueOnce(null);
 
@@ -221,9 +267,58 @@ describe('AuthController.logout', () => {
     expect(repository.incrementSessionVersion).toHaveBeenCalledExactlyOnceWith(user.id);
     expect(response.headers.get('Set-Cookie')).toMatch(/^auth_token=;.*Max-Age=0/i);
   });
+
+  it('clears the cookie without incrementing session version if token has no id', async () => {
+    const token = await sign({ role: 'REGULAR' }, secret, 'HS256');
+    const response = await app.request('/logout', {
+      method: 'POST', headers: { Cookie: `auth_token=${token}` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ key: 'loggedout' });
+    expect(repository.incrementSessionVersion).not.toHaveBeenCalled();
+  });
 });
 
 describe('AuthController.changePassword', () => {
+  it('rejects invalid or unparseable input', async () => {
+    const response = await app.request('/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
+  it('returns 404 if user is not found', async () => {
+    repository.findById.mockResolvedValueOnce(null);
+
+    const response = await app.request('/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: password, newPassword: 'new-password-123' }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ key: 'usernotfound' });
+  });
+
+  it('returns 409 if session or password changed concurrently', async () => {
+    repository.findById.mockResolvedValueOnce(user);
+    repository.resetPassword.mockResolvedValueOnce(false);
+
+    const response = await app.request('/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: password, newPassword: 'new-password-123' }),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ key: 'sessionchanged' });
+  });
+
   it('rejects an incorrect current password without changing the account', async () => {
     repository.findById.mockResolvedValueOnce(user);
 

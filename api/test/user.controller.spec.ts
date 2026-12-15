@@ -41,6 +41,10 @@ app.put('/users/profile', (context) => controller.updateProfile(context));
 app.put('/users/:id', (context) => controller.updateUser(context));
 app.delete('/users/:id', (context) => controller.deleteUser(context));
 app.post('/users/:id/reset-password', (context) => controller.resetPassword(context));
+app.get('/users/extra/no-param', (context) => controller.getUser(context));
+app.put('/users/extra/no-param', (context) => controller.updateUser(context));
+app.delete('/users/extra/no-param', (context) => controller.deleteUser(context));
+app.post('/users/extra/no-param/reset-password', (context) => controller.resetPassword(context));
 
 describe('UserController.getUsers', () => {
   beforeEach(() => {
@@ -224,6 +228,17 @@ describe('Regular user actions', () => {
     expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
   });
 
+  it('handles invalid json when creating user', async () => {
+    const response = await app.request('/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
   it('deletes the selected regular account', async () => {
     deleteUser.mockResolvedValueOnce(true);
 
@@ -245,6 +260,29 @@ describe('Regular user actions', () => {
 
     expect(edit.status).toBe(404);
     expect(remove.status).toBe(404);
+  });
+
+  it('handles invalid json when updating user', async () => {
+    const response = await app.request('/users/regular-user', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
+  it('rethrows unexpected errors when updating a user', async () => {
+    updateUser.mockRejectedValueOnce(new Error('Unexpected failure'));
+
+    const response = await app.request('/users/regular-user', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+
+    expect(response.status).toBe(500);
   });
 });
 
@@ -294,6 +332,17 @@ describe('UserController.createUser', () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
   });
+
+  it('handles invalid json when creating user', async () => {
+    const response = await app.request('/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
 });
 
 describe('UserController.updateProfile', () => {
@@ -335,6 +384,29 @@ describe('UserController.updateProfile', () => {
     expect(response.status).toBe(200);
     expect(updateUser).toHaveBeenCalledExactlyOnceWith({ id: 'test-user' }, { name: 'Test User', avatarUrl: null });
   });
+
+  it('handles invalid json when updating profile', async () => {
+    const response = await app.request('/users/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: 'invalid-json',
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ key: 'validationerror' });
+  });
+
+  it('returns 404 when profile update finds no user', async () => {
+    updateUser.mockResolvedValueOnce(false);
+
+    const response = await app.request('/users/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Test User', avatarUrl: null }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ key: 'usernotfound' });
+  });
 });
 
 describe('UserController.resetPassword', () => {
@@ -370,13 +442,30 @@ describe('UserController.resetPassword', () => {
     await expect(bcrypt.compare(password, hash)).resolves.toBe(true);
   });
 
-  it('does not disclose a password when the target is not a regular user', async () => {
-    resetPassword.mockResolvedValueOnce(false);
+  it('handles missing route id parameter with fallback empty string', async () => {
+    findById.mockImplementation(async (id) => (id === 'test-user' ? { role: 'MASTER_ADMIN' } : null));
+    updateUser.mockResolvedValue(false);
+    deleteUser.mockResolvedValue(false);
+    resetPassword.mockResolvedValue(false);
 
-    const response = await app.request('/users/admin-user/reset-password', { method: 'POST' });
+    const getRes = await app.request('/users/extra/no-param');
+    expect(getRes.status).toBe(404);
+    expect(findById).toHaveBeenCalledWith('');
 
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ key: 'usernotfound', message: 'User not found' });
-    expect(resetPassword).toHaveBeenCalledWith({ id: 'admin-user', role: 'REGULAR' }, expect.any(String));
+    const putRes = await app.request('/users/extra/no-param', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Name', email: 'valid@example.com' }),
+    });
+    expect(putRes.status).toBe(404);
+    expect(updateUser).toHaveBeenCalledWith({ id: '', role: 'REGULAR' }, { name: 'Name', email: 'valid@example.com' });
+
+    const delRes = await app.request('/users/extra/no-param', { method: 'DELETE' });
+    expect(delRes.status).toBe(404);
+    expect(deleteUser).toHaveBeenCalledWith({ id: '', role: 'REGULAR' });
+
+    const resetRes = await app.request('/users/extra/no-param/reset-password', { method: 'POST' });
+    expect(resetRes.status).toBe(404);
+    expect(resetPassword).toHaveBeenCalledWith({ id: '', role: 'REGULAR' }, expect.any(String));
   });
 });

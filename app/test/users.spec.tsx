@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { Notifications } from "../app/components/Notifications";
 import Users from "../app/routes/admin/users";
 import "../app/i18n";
@@ -20,6 +20,16 @@ function createUsersRouter(initialEntry = "/admin/users") {
 }
 
 describe("Users page", () => {
+  beforeAll(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.open = true; },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.open = false; },
+    });
+  });
   it("requests the active filters and shows the users and their roles", async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json(data));
     vi.stubGlobal("fetch", fetchMock);
@@ -47,10 +57,15 @@ describe("Users page", () => {
     const view = await render(<RouterProvider router={router} />);
 
     const [regularRow, adminRow] = view.querySelectorAll("tbody tr");
-    expect(Array.from(regularRow.querySelectorAll("button"), (button) => button.getAttribute("aria-label"))).toEqual([
+    const buttons = regularRow.querySelectorAll("button");
+    expect(Array.from(buttons, (button) => button.getAttribute("aria-label"))).toEqual([
       "View Test User", "Edit Test User", "Delete Test User",
     ]);
     expect(adminRow.querySelector("button")).toBeNull();
+
+    await act(async () => buttons[0].click());
+    await act(async () => buttons[1].click());
+    await act(async () => buttons[2].click());
   });
 
   it("keeps filters when moving pages", async () => {

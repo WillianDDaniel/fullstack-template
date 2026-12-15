@@ -4,7 +4,7 @@ import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Notifications } from "../app/components/Notifications";
-import Login from "../app/routes/public/login";
+import Login, { meta } from "../app/routes/public/login";
 import { authService } from "../app/services/authService";
 import { render } from "./render";
 
@@ -64,5 +64,35 @@ describe("Login page", () => {
     await act(async () => vi.waitFor(() => {
       expect(view.querySelector('[data-sonner-toast][data-type="error"]')?.textContent).toBe(expected);
     }));
+  });
+
+  it("exports route meta", () => {
+    const tags = meta();
+    expect(tags).toEqual([
+      { title: "Log in" },
+      { name: "description", content: "Log in to your account." },
+    ]);
+  });
+
+  it("displays loading state while login is in progress", async () => {
+    let resolveLogin: (val: any) => void;
+    const loginPromise = new Promise((resolve) => { resolveLogin = resolve; });
+    vi.spyOn(authService, "login").mockReturnValue(loginPromise as any);
+
+    const view = await render(<MemoryRouter><Login /></MemoryRouter>);
+    const submitBtn = view.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submitBtn.textContent).toBe("Log in");
+
+    await act(async () => {
+      view.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(submitBtn.disabled).toBe(true);
+    expect(submitBtn.textContent).toBe("Logging in…");
+
+    await act(async () => {
+      resolveLogin!({ key: "loggedin", message: "Logged in", user: { id: "1" } });
+      await loginPromise;
+    });
   });
 });

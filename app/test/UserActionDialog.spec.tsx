@@ -145,4 +145,137 @@ describe("UserActionDialog", () => {
     await act(async () => view.querySelector("form")!.requestSubmit());
     expect(submit).toHaveBeenCalledExactlyOnceWith();
   });
+
+  it("handles native dialog cancel event by preventing default and closing", async () => {
+    const close = vi.fn();
+    const view = await render(
+      <UserActionDialog
+        selection={{ action: "edit", user }}
+        details={user}
+        saving={false}
+        onClose={close}
+        onResetPassword={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    const dialog = view.querySelector("dialog")!;
+    const cancelEvent = new Event("cancel", { cancelable: true });
+    await act(async () => {
+      dialog.dispatchEvent(cancelEvent);
+    });
+
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("displays detailsError alert message", async () => {
+    const view = await render(
+      <UserActionDialog
+        selection={{ action: "view", user }}
+        details={null}
+        detailsError="Failed to load details"
+        saving={false}
+        onClose={vi.fn()}
+        onResetPassword={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(view.querySelector('[role="alert"]')?.textContent).toBe("Failed to load details");
+  });
+
+  it("shows loading message and inactive user status in view mode", async () => {
+    const viewLoading = await render(
+      <UserActionDialog
+        selection={{ action: "view", user }}
+        details={null}
+        saving={false}
+        onClose={vi.fn()}
+        onResetPassword={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(viewLoading.querySelector('[role="status"]')?.textContent).toBe("Loading user…");
+
+    const viewInactive = await render(
+      <UserActionDialog
+        selection={{ action: "view", user }}
+        details={{ ...user, isActive: false }}
+        saving={false}
+        onClose={vi.fn()}
+        onResetPassword={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(viewInactive.querySelector("dl")?.textContent).toContain("Inactive");
+  });
+
+  it("does not set new password when reset returns undefined", async () => {
+    const reset = vi.fn().mockResolvedValue(undefined);
+    const view = await render(
+      <UserActionDialog
+        selection={{ action: "edit", user }}
+        details={user}
+        saving={false}
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+        onResetPassword={reset}
+      />,
+    );
+    const button = Array.from(view.querySelectorAll("button")).find((item) => item.textContent === "Reset password")!;
+    await act(async () => button.click());
+    expect(reset).toHaveBeenCalledOnce();
+    expect(view.querySelector("input[readonly]")).toBeNull();
+  });
+
+  it("ignores form submit in view mode when editingFields is false", async () => {
+    const submit = vi.fn();
+    const view = await render(
+      <UserActionDialog
+        selection={{ action: "view", user }}
+        details={user}
+        saving={false}
+        onClose={vi.fn()}
+        onResetPassword={vi.fn()}
+        onSubmit={submit}
+      />,
+    );
+
+    await act(async () => {
+      view.querySelector("form")!.requestSubmit();
+    });
+
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("does not call showModal if dialog is already open", async () => {
+    const showModalSpy = vi.fn();
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true,
+      value: showModalSpy,
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "open", {
+      configurable: true,
+      value: true,
+    });
+    try {
+      await render(
+        <UserActionDialog
+          selection={{ action: "view", user }}
+          details={user}
+          saving={false}
+          onClose={vi.fn()}
+          onResetPassword={vi.fn()}
+          onSubmit={vi.fn()}
+        />,
+      );
+      expect(showModalSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(HTMLDialogElement.prototype, "open", {
+        configurable: true,
+        value: false,
+      });
+    }
+  });
 });

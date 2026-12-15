@@ -84,4 +84,95 @@ describe("Profile page", () => {
       expect(view.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toBe("Password changed.");
     }));
   });
+
+  it("converts whitespace avatarUrl to null", async () => {
+    vi.spyOn(authService, "me").mockResolvedValue(user);
+    const update = vi.spyOn(userService, "updateProfile").mockResolvedValue({
+      key: "profileupdated", message: "Profile updated", user: { name: user.name, avatarUrl: null },
+    });
+
+    const view = await render(
+      <MemoryRouter>
+        <AuthProvider><Profile /></AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const profileForm = view.querySelector<HTMLFormElement>('form[aria-label="Profile details"]')!;
+    profileForm.querySelector<HTMLInputElement>('input[name="avatarUrl"]')!.value = "   ";
+    await act(async () => profileForm.requestSubmit());
+    expect(update).toHaveBeenCalledWith({ name: user.name, avatarUrl: null });
+  });
+
+  it("handles missing form fields with fallback defaults", async () => {
+    vi.spyOn(authService, "me").mockResolvedValue(user);
+    const update = vi.spyOn(userService, "updateProfile").mockResolvedValue({
+      key: "profileupdated", message: "Profile updated", user: { name: "", avatarUrl: null },
+    });
+    const change = vi.spyOn(authService, "changePassword").mockResolvedValue({
+      key: "passwordupdated", message: "Password changed",
+    });
+
+    const view = await render(
+      <MemoryRouter>
+        <AuthProvider><Profile /></AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const profileForm = view.querySelector<HTMLFormElement>('form[aria-label="Profile details"]')!;
+    profileForm.innerHTML = "";
+    await act(async () => {
+      profileForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(update).toHaveBeenCalledWith({ name: "", avatarUrl: null });
+
+    const passwordForm = view.querySelector<HTMLFormElement>('form[aria-label="Change password"]')!;
+    passwordForm.innerHTML = "";
+    await act(async () => {
+      passwordForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(change).toHaveBeenCalledWith({ currentPassword: "", newPassword: "" });
+  });
+
+  it("renders null when user is not present", async () => {
+    vi.spyOn(authService, "me").mockResolvedValue(null);
+    const view = await render(
+      <MemoryRouter>
+        <AuthProvider><Profile /></AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(view.querySelector("h1")).toBeNull();
+  });
+
+  it("disables submit buttons while pending", async () => {
+    vi.spyOn(authService, "me").mockResolvedValue(user);
+    let resolveUpdate: (val: any) => void;
+    const updatePromise = new Promise((resolve) => { resolveUpdate = resolve; });
+    vi.spyOn(userService, "updateProfile").mockReturnValue(updatePromise as any);
+
+    const view = await render(
+      <MemoryRouter>
+        <AuthProvider><Profile /></AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const profileForm = view.querySelector<HTMLFormElement>('form[aria-label="Profile details"]')!;
+    const buttons = view.querySelectorAll<HTMLButtonElement>('button[type="submit"]');
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(false);
+
+    await act(async () => {
+      profileForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
+
+    await act(async () => {
+      resolveUpdate!({ key: "profileupdated", message: "Profile updated", user });
+      await updatePromise;
+    });
+
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(false);
+  });
 });

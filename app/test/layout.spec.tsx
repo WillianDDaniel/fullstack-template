@@ -75,4 +75,24 @@ describe("Sidebar layout", () => {
     expect(view.querySelector('aside nav a[href="/admin/users"]')).not.toBeNull();
     expect(view.querySelector('aside nav a[href="/"]')).toBeNull();
   });
+
+  it("defaults to expanded when localStorage.getItem throws, and ignores localStorage.setItem failure", async () => {
+    vi.spyOn(authService, "me").mockResolvedValue(user);
+    const getItemSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+
+    const view = await render(<MemoryRouter><Layout /></MemoryRouter>);
+    const toggle = view.querySelector<HTMLButtonElement>("aside header button")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    getItemSpy.mockRestore();
+    setItemSpy.mockRestore();
+  });
 });

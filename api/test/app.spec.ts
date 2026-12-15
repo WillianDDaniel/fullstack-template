@@ -10,7 +10,7 @@ vi.mock('node:fs', async (importOriginal) => ({
 
 vi.mock('@hono/node-server/serve-static', () => ({
   serveStatic: ({ path }: { path?: string }) => (context: import('hono').Context, next: import('hono').Next) => {
-    if (path === 'index.html' || context.req.path === '/') return context.html('<main>Frontend</main>');
+    if (path === 'index.html') return context.html('<main>Frontend</main>');
     if (context.req.path === '/assets/entry.js') return context.text('export {};', 200, { 'Content-Type': 'text/javascript' });
     return next();
   },
@@ -49,6 +49,24 @@ describe('Hono app', () => {
 
   it('does not serve the frontend to a request for JSON', async () => {
     expect((await app.request('/login', { headers: { Accept: 'application/json' } })).status).toBe(404);
+  });
+
+  it('serves fallback text at / for non-HTML requests', async () => {
+    const response = await app.request('/', { headers: { Accept: 'text/plain' } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('Hello Hono!');
+  });
+
+  it('does not register static middleware when public directory does not exist', async () => {
+    vi.resetModules();
+    vi.doMock('node:fs', async (importOriginal) => ({
+      ...await importOriginal<typeof import('node:fs')>(),
+      existsSync: () => false,
+    }));
+    const { default: appWithoutPublic } = await import('../src/app.js');
+    const response = await appWithoutPublic.request('/');
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('Hello Hono!');
   });
 
   it.each(['/auth/me', '/api/auth/me', '/users', '/api/users', '/api/users/regular-user'])(
