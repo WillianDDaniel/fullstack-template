@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userRoutes from '../src/routes/user.routes.js';
 
-const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser } = vi.hoisted(() => {
+const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser, updateProfile } = vi.hoisted(() => {
   const action = (context: import('hono').Context) => Response.json({ id: context.req.param('id') });
   return {
     getUsers: vi.fn(() => Response.json({ users: [] })),
@@ -10,6 +10,7 @@ const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser } =
     updateUser: vi.fn(action),
     resetPassword: vi.fn(action),
     deleteUser: vi.fn(action),
+    updateProfile: vi.fn(() => new Response('updateProfile')),
   };
 });
 
@@ -21,6 +22,7 @@ vi.mock('../src/controllers/user.controller.js', () => ({
     updateUser = updateUser;
     resetPassword = resetPassword;
     deleteUser = deleteUser;
+    updateProfile = updateProfile;
   },
 }));
 
@@ -59,6 +61,16 @@ describe('userRoutes', () => {
 
     expect(response.status).toBe(201);
     expect(createUser).toHaveBeenCalledOnce();
+  });
+
+  it('protects and delegates PUT /profile', async () => {
+    expect((await userRoutes.request('/profile', { method: 'PUT' })).status).toBe(401);
+    expect(updateProfile).not.toHaveBeenCalled();
+
+    const response = await userRoutes.request('/profile', { method: 'PUT', headers: { Cookie: 'auth_token=test' } });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('updateProfile');
+    expect(updateProfile).toHaveBeenCalledOnce();
   });
 });
 

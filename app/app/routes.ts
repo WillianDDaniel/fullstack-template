@@ -4,6 +4,7 @@ export default [
   layout("layout/index.tsx", [
     //Private routes
     index("routes/private/home.tsx"),
+    route("profile", "routes/private/profile.tsx"),
 
     //Admin routes
     route("admin/dashboard", "routes/admin/dash.tsx"),

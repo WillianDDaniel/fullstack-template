@@ -4,7 +4,7 @@ import { sign, verify } from 'hono/jwt';
 import bcrypt from 'bcryptjs';
 
 import { UserRepository } from '../repositories/user.repository.js';
-import { loginSchema, registerSchema } from '../schemas/auth.schema.js';
+import { changePasswordSchema, loginSchema, registerSchema } from '../schemas/auth.schema.js';
 import type { JwtPayload } from '../types/auth.js';
 
 const userRepository = new UserRepository();
@@ -98,10 +98,32 @@ export class AuthController {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatarUrl: user.avatarUrl,
         isActive: user.isActive,
         createdAt: user.createdAt,
       },
     });
+  }
+
+  async changePassword(c: Context) {
+    const { id, sessionVersion } = c.get('jwtPayload') as JwtPayload;
+    const parsed = changePasswordSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
+
+    const user = await userRepository.findById(id);
+    if (!user) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+
+    const { currentPassword, newPassword } = parsed.data;
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      return c.json({ key: 'incorrectcurrentpassword', message: 'Current password is incorrect' }, 403);
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const changed = await userRepository.resetPassword({ id, passwordHash: user.passwordHash, sessionVersion }, passwordHash);
+    if (!changed) return c.json({ key: 'sessionchanged', message: 'Sign in again and retry' }, 409);
+
+    deleteCookie(c, 'auth_token', { path: '/' });
+    return c.json({ key: 'passwordupdated', message: 'Password changed' });
   }
 
   async logout(c: Context) {

@@ -31,13 +31,17 @@ export class UserRepository {
     return prisma.user.count({ where });
   }
 
-  async updateUser(where: Pick<User, 'id' | 'role'>, data: Pick<User, 'name' | 'email'>) {
-    const normalizedData = { ...data, email: data.email.trim().toLowerCase() };
+  async updateUser(
+    where: Prisma.UserWhereInput & Pick<User, 'id'>,
+    data: Pick<User, 'name'> & Partial<Pick<User, 'email' | 'avatarUrl'>>,
+  ) {
+    const normalizedData = { ...data };
+    if (normalizedData.email !== undefined) normalizedData.email = normalizedData.email.trim().toLowerCase();
     const { count } = await prisma.user.updateMany({ where, data: normalizedData });
     return count === 1;
   }
 
-  async resetPassword(where: Pick<User, 'id' | 'role'>, passwordHash: string) {
+  async resetPassword(where: Prisma.UserWhereInput & Pick<User, 'id'>, passwordHash: string) {
     const { count } = await prisma.user.updateMany({
       where,
       data: { passwordHash, sessionVersion: { increment: 1 } },

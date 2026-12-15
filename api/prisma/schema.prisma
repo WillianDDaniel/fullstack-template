@@ -17,6 +17,7 @@ model User {
   name           String
   email          String    @unique
   passwordHash   String
+  avatarUrl      String?
   role           UserRole  @default(REGULAR)
   isActive       Boolean   @default(true)
   sessionVersion Int       @default(1)

@@ -19,4 +19,9 @@ export const registerSchema = z.object({
   message: 'Passwords do not match.',
 });
 
+export const changePasswordSchema = z.strictObject({
+  currentPassword: loginSchema.shape.password,
+  newPassword: registerSchema.shape.password,
+});
+
 export type LoginInput = z.infer<typeof loginSchema>;

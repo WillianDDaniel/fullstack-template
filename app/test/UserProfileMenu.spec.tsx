@@ -35,7 +35,7 @@ describe("UserProfileMenu", () => {
 
     await act(async () => trigger.click());
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement?.textContent).toBe("Log out");
+    expect(document.activeElement?.textContent).toBe("My profile");
 
     await act(async () => trigger.click());
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -52,6 +52,29 @@ describe("UserProfileMenu", () => {
       document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shows the photo, falls back to initials, and opens the shared profile page", async () => {
+    const photo = "https://example.test/photo.png";
+    const view = await render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<UserProfileMenu user={{ ...user, avatarUrl: photo }} expanded={false} />} />
+          <Route path="/profile" element={<h1>Profile route</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const avatar = view.querySelector("img")!;
+    expect(avatar.getAttribute("src")).toBe(photo);
+    expect(avatar.getAttribute("referrerpolicy")).toBe("no-referrer");
+    await act(async () => avatar.dispatchEvent(new Event("error")));
+    expect(view.querySelector("img")).toBeNull();
+    expect(view.textContent).toBe("TU");
+
+    await act(async () => view.querySelector("button")!.click());
+    await act(async () => view.querySelector<HTMLAnchorElement>('a[href="/profile"]')!.click());
+    expect(view.querySelector("h1")?.textContent).toBe("Profile route");
   });
 
   it("calls logout from the profile menu and returns to the login route", async () => {

@@ -37,6 +37,7 @@ app.use('/users/*', async (context, next) => {
 app.get('/users', (context) => controller.getUsers(context));
 app.post('/users', (context) => controller.createUser(context));
 app.get('/users/:id', (context) => controller.getUser(context));
+app.put('/users/profile', (context) => controller.updateProfile(context));
 app.put('/users/:id', (context) => controller.updateUser(context));
 app.delete('/users/:id', (context) => controller.deleteUser(context));
 app.post('/users/:id/reset-password', (context) => controller.resetPassword(context));
@@ -292,6 +293,47 @@ describe('UserController.createUser', () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ key: 'emailalreadyinuse' });
+  });
+});
+
+describe('UserController.updateProfile', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const avatarUrl = 'https://example.test/photo.png';
+
+  it('updates only the authenticated user and accepts a photo link', async () => {
+    updateUser.mockResolvedValueOnce(true);
+
+    const response = await app.request('/users/profile', {
+      method: 'PUT', body: JSON.stringify({ name: ' Updated Name ', avatarUrl }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith({ id: 'test-user' }, { name: 'Updated Name', avatarUrl });
+    expect(await response.json()).toMatchObject({ user: { name: 'Updated Name', avatarUrl } });
+  });
+
+  it.each([
+    { name: 'Valid Name', avatarUrl: 'data:image/png;base64,AAAA' },
+    { name: 'Valid Name', avatarUrl, id: 'other-user' },
+  ])('rejects invalid or extra profile fields', async (input) => {
+    const response = await app.request('/users/profile', { method: 'PUT', body: JSON.stringify(input) });
+
+    expect(response.status).toBe(400);
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('can remove a saved photo link', async () => {
+    updateUser.mockResolvedValueOnce(true);
+
+    const response = await app.request('/users/profile', {
+      method: 'PUT', body: JSON.stringify({ name: 'Test User', avatarUrl: null }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith({ id: 'test-user' }, { name: 'Test User', avatarUrl: null });
   });
 });
 

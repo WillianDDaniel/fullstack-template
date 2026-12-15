@@ -8,6 +8,7 @@ const userController = new UserController();
 
 userRoutes.get('/', authMiddleware, (c) => userController.getUsers(c));
 userRoutes.post('/', authMiddleware, (c) => userController.createUser(c));
+userRoutes.put('/profile', authMiddleware, (c) => userController.updateProfile(c));
 
 userRoutes.get('/:id', authMiddleware, (c) => userController.getUser(c));
 userRoutes.put('/:id', authMiddleware, (c) => userController.updateUser(c));

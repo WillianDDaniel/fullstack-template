@@ -5,6 +5,7 @@ type AuthContextType = {
   isAuthenticated: boolean;
   isLoading: boolean;
   user: User | null;
+  setUser: (user: User) => void;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated,
         isLoading,
         user,
+        setUser,
       }}
     >
       {children}

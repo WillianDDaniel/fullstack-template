@@ -10,6 +10,7 @@ const repository = vi.hoisted(() => ({
   create: vi.fn(),
   findById: vi.fn(),
   incrementSessionVersion: vi.fn(),
+  resetPassword: vi.fn(),
 }));
 
 vi.mock('../src/repositories/user.repository.js', () => ({
@@ -18,6 +19,7 @@ vi.mock('../src/repositories/user.repository.js', () => ({
     create = repository.create;
     findById = repository.findById;
     incrementSessionVersion = repository.incrementSessionVersion;
+    resetPassword = repository.resetPassword;
   },
 }));
 
@@ -26,7 +28,7 @@ const password = 'test-password';
 const user = {
   id: 'test-user', name: 'Test User', email: 'user@example.test', role: 'MASTER_ADMIN' as const,
   passwordHash: bcrypt.hashSync(password, 4), sessionVersion: 2, isActive: true,
-  lockUntil: null, createdAt: new Date('2026-01-01T00:00:00Z'),
+  avatarUrl: null, lockUntil: null, createdAt: new Date('2026-01-01T00:00:00Z'),
 };
 const credentials = { email: user.email, password };
 const registration = { ...credentials, name: user.name, confirmPassword: password };
@@ -39,6 +41,11 @@ app.post('/logout', (context) => controller.logout(context));
 app.get('/me', (context) => {
   if (context.req.header('x-test-auth')) context.set('jwtPayload', user);
   return controller.me(context);
+});
+
+app.put('/password', (context) => {
+  context.set('jwtPayload', user);
+  return controller.changePassword(context);
 });
 
 function post(path: string, input: unknown) {
@@ -189,7 +196,7 @@ describe('AuthController.me', () => {
       message: 'Profile loaded',
       user: {
         id: user.id, name: user.name, email: user.email, role: user.role,
-        isActive: user.isActive, createdAt: user.createdAt.toISOString(),
+        avatarUrl: user.avatarUrl, isActive: user.isActive, createdAt: user.createdAt.toISOString(),
       },
     });
   });
@@ -213,5 +220,37 @@ describe('AuthController.logout', () => {
     expect(await response.json()).toMatchObject({ key: 'loggedout' });
     expect(repository.incrementSessionVersion).toHaveBeenCalledExactlyOnceWith(user.id);
     expect(response.headers.get('Set-Cookie')).toMatch(/^auth_token=;.*Max-Age=0/i);
+  });
+});
+
+describe('AuthController.changePassword', () => {
+  it('rejects an incorrect current password without changing the account', async () => {
+    repository.findById.mockResolvedValueOnce(user);
+
+    const response = await app.request('/password', {
+      method: 'PUT', body: JSON.stringify({ currentPassword: 'wrong-password', newPassword: 'new-test-password' }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ key: 'incorrectcurrentpassword' });
+    expect(repository.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('checks the current password and session before writing the new hash', async () => {
+    repository.findById.mockResolvedValueOnce(user);
+    repository.resetPassword.mockResolvedValueOnce(true);
+    const newPassword = 'new-test-password';
+
+    const response = await app.request('/password', {
+      method: 'PUT', body: JSON.stringify({ currentPassword: password, newPassword }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Set-Cookie')).toMatch(/^auth_token=;.*Max-Age=0/i);
+    expect(repository.resetPassword).toHaveBeenCalledExactlyOnceWith(
+      { id: user.id, passwordHash: user.passwordHash, sessionVersion: user.sessionVersion }, expect.any(String),
+    );
+    const [, hash] = repository.resetPassword.mock.calls[0];
+    await expect(bcrypt.compare(newPassword, hash)).resolves.toBe(true);
   });
 });

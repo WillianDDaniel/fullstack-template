@@ -57,3 +57,5 @@ Prepare the target PostgreSQL database and configure `NEON_DATABASE_URL` and `JW
 ## Make it yours
 
 Start with the [private home page](app/app/routes/private/home.tsx). See the [frontend README](app/README.md) for routes, components, and translations, and the [API README](api/README.md) for the database and endpoints.
+
+Made with ❤️ by William Daniel.

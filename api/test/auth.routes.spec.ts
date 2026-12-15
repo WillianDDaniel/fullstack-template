@@ -6,6 +6,7 @@ const handlers = vi.hoisted(() => ({
   register: vi.fn(() => new Response('register')),
   logout: vi.fn(() => new Response('logout')),
   me: vi.fn(() => new Response('me')),
+  changePassword: vi.fn(() => new Response('changePassword')),
 }));
 
 vi.mock('../src/controllers/auth.controller.js', () => ({
@@ -14,6 +15,7 @@ vi.mock('../src/controllers/auth.controller.js', () => ({
     register = handlers.register;
     logout = handlers.logout;
     me = handlers.me;
+    changePassword = handlers.changePassword;
   },
 }));
 
@@ -40,13 +42,15 @@ describe('authRoutes', () => {
   it.each([
     { action: 'logout', method: 'POST' },
     { action: 'me', method: 'GET' },
-  ] as const)('protects $method /$action and then delegates to the controller', async ({ action, method }) => {
-    const denied = await authRoutes.request(`/${action}`, { method });
+    { action: 'changePassword', method: 'PUT', path: '/password' },
+  ] as const)('protects $method for $action and then delegates to the controller', async ({ action, method, ...route }) => {
+    const path = 'path' in route ? route.path : `/${action}`;
+    const denied = await authRoutes.request(path, { method });
 
     expect(denied.status).toBe(401);
     expect(handlers[action]).not.toHaveBeenCalled();
 
-    const allowed = await authRoutes.request(`/${action}`, { method, headers: { Cookie: 'auth_token=test' } });
+    const allowed = await authRoutes.request(path, { method, headers: { Cookie: 'auth_token=test' } });
 
     expect(allowed.status).toBe(200);
     expect(await allowed.text()).toBe(action);
@@ -58,6 +62,7 @@ describe('authRoutes', () => {
     { path: '/register', method: 'GET' },
     { path: '/logout', method: 'GET' },
     { path: '/me', method: 'POST' },
+    { path: '/me', method: 'PUT' },
   ])('returns 404 for $method $path', async ({ path, method }) => {
     expect((await authRoutes.request(path, { method })).status).toBe(404);
   });

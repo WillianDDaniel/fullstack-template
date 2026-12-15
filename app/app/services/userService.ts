@@ -5,6 +5,7 @@ interface IUserService {
   updateUser(id: string, input: UpdateUserInput): Promise<void>;
   resetPassword(id: string): Promise<string>;
   deleteUser(id: string): Promise<void>;
+  updateProfile(input: ProfileInput): Promise<ProfileInput>;
 }
 
 class UserService implements IUserService {
@@ -73,6 +74,20 @@ class UserService implements IUserService {
     });
 
     if (!response.ok) throw new Error("Failed to delete user", { cause: response });
+  }
+
+  async updateProfile(input: ProfileInput): Promise<ProfileInput> {
+    const response = await fetch("/api/users/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) throw new Error("Profile update failed", { cause: response });
+
+    const data: { user: ProfileInput } = await response.json();
+    return data.user;
   }
 
 }

@@ -4,7 +4,7 @@ import type { Context } from 'hono';
 import { Prisma } from '../generated/prisma/client.js';
 
 import { UserRepository } from '../repositories/user.repository.js';
-import { createUserSchema, updateUserSchema } from '../schemas/user.schema.js';
+import { createUserSchema, profileSchema, updateUserSchema } from '../schemas/user.schema.js';
 import type { JwtPayload } from '../types/auth.js';
 
 const userRepository = new UserRepository();
@@ -132,5 +132,16 @@ export class UserController {
     if (!deleted) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
 
     return c.json({ key: 'userdeleted', message: 'User deleted' });
+  }
+
+  async updateProfile(c: Context) {
+    const { id } = c.get('jwtPayload') as JwtPayload;
+    const parsed = profileSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ key: 'validationerror', message: parsed.error.issues[0].message }, 400);
+
+    const updated = await userRepository.updateUser({ id }, parsed.data);
+    if (!updated) return c.json({ key: 'usernotfound', message: 'User not found' }, 404);
+
+    return c.json({ key: 'profileupdated', message: 'Profile updated', user: parsed.data });
   }
 }

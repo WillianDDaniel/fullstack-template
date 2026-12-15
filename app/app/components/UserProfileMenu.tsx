@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { useLogout } from "../hooks/useLogout";
 
 type UserProfileMenuProps = {
@@ -11,6 +12,7 @@ type UserProfileMenuProps = {
 export function UserProfileMenu({ user, expanded, children }: UserProfileMenuProps) {
   const { t, i18n } = useTranslation();
   const [anchor, setAnchor] = useState<{ expanded: boolean; left: number } | null>(null);
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -20,7 +22,7 @@ export function UserProfileMenu({ user, expanded, children }: UserProfileMenuPro
   useEffect(() => {
     if (!open) return;
 
-    menuRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    menuRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
 
     function closeWhenOutside(event: Event) {
       const target = event.target;
@@ -74,6 +76,17 @@ export function UserProfileMenu({ user, expanded, children }: UserProfileMenuPro
       style={expanded ? undefined : { left: anchor.left, maxWidth: `calc(100vw - ${anchor.left + 8}px)` }}
     >
       {children}
+      <Link
+        to="/profile"
+        onClick={() => setAnchor(null)}
+        className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-sky-400"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="size-4 shrink-0">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
+        </svg>
+        {t("profile.title", { defaultValue: "My profile" })}
+      </Link>
       <button
         type="button"
         onClick={logout}
@@ -108,7 +121,15 @@ export function UserProfileMenu({ user, expanded, children }: UserProfileMenuPro
         className={`flex h-17 w-full cursor-pointer items-center border-t border-neutral-800 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-400 ${expanded ? "gap-3 px-4" : "justify-center"} ${open ? "bg-neutral-900" : ""}`}
       >
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-800 text-xs font-semibold text-neutral-200">
-          {initials || t("profile.unknownInitials", { defaultValue: "?" })}
+          {user.avatarUrl && user.avatarUrl !== failedAvatar ? (
+            <img
+              src={user.avatarUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="size-9 rounded-full object-cover"
+              onError={(event) => setFailedAvatar(event.currentTarget.getAttribute("src") ?? undefined)}
+            />
+          ) : initials || t("profile.unknownInitials", { defaultValue: "?" })}
         </span>
         {expanded && (
           <span className="min-w-0">

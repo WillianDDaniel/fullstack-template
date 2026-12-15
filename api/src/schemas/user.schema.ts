@@ -9,3 +9,8 @@ export const updateUserSchema = z.strictObject({
 export const createUserSchema = updateUserSchema.extend({
   password: registerSchema.shape.password,
 });
+
+export const profileSchema = z.strictObject({
+  name: updateUserSchema.shape.name,
+  avatarUrl: z.string().trim().max(2048).pipe(z.url({ protocol: /^https?$/ })).nullable(),
+});

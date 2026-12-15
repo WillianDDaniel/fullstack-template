@@ -3,6 +3,7 @@ interface IAuthService {
   register(input: RegisterInput): Promise<AuthResponse>;
   logout(): Promise<void>;
   me(): Promise<User | null>;
+  changePassword(input: ChangePasswordInput): Promise<void>;
 }
 
 class AuthService implements IAuthService {
@@ -55,6 +56,17 @@ class AuthService implements IAuthService {
 
     const { user }: { user: User } = await response.json();
     return user;
+  }
+
+  async changePassword(input: ChangePasswordInput): Promise<void> {
+    const response = await fetch("/api/auth/password", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) throw new Error("Password change failed", { cause: response });
   }
 }
 
