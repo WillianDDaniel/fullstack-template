@@ -13,8 +13,10 @@ This Full Stack Template provides a starting point for new applications. It uses
 - Treat simplicity as an architectural priority. Use direct, readable, typed code with explicit responsibilities.
 - Reuse existing implementations and match the patterns in nearby files before choosing a different approach. Keep changes within the requested scope and preserve behavior outside it.
 - Use English for identifiers, file names, and types. Prefer names and structure that explain the implementation. Keep new source code free of comments.
-- Use early returns where they simplify the main path. Keep conditions readable and avoid nested or chained ternaries. Keep trivial operations inline.
+- Use early returns where they simplify the main path. Keep conditions readable. Avoid nested or chained ternaries, long `if/else` chains, and densely packed code. Keep trivial operations inline.
 - Preserve type safety, security checks, and meaningful error handling. Keep database writes safe under conflicting requests by using the existing constraints and atomic operations.
+- The application is in development and has no production users. Replace old behavior directly. Do not add backward compatibility, legacy paths, or migration shims.
+- Do not add fallbacks on your own. Explain the case for a fallback and agree on it with the project owner first.
 - Introduce dependencies and architectural layers only when they solve a concrete need and the project owner approves.
 
 ## Backend Architecture
@@ -49,14 +51,17 @@ The controller returns the operation's HTTP response. A middleware can end the r
 ### Controllers
 
 - Use `AuthController` and `UserController` as references for controller responsibilities. Follow the local style and let the operation determine the structure.
+- Controllers are classes and own the business rules. Each method is self-contained and reads from top to bottom with early returns. Do not extract private methods or auxiliary functions, even when a short check such as the admin role check repeats across methods.
 - Read request data, validate it with Zod schemas where appropriate, apply the operation's rules and permissions, call repositories, and return the correct HTTP response. Keep simple business rules in the controller. Keep Prisma queries in repositories.
-- Preserve the existing response contract and status codes. User-facing errors commonly include an English `message` and a translation `key`. The current validation pattern uses `safeParse` and returns the first issue on failure.
+- Responses include a translation `key` and an English `message`. The frontend translates by `key`. Validate with `safeParse` and return the first issue on failure. In new code, the schema issue message is the translation key and the controller returns it as `key`. When a controller check fails, the controller sets its own `key`.
 - Return only the fields the caller needs. Keep password hashes and session internals out of user responses. The admin reset endpoint returns the new password once with `Cache-Control: no-store`.
 - Keep business logic in the existing controller and repository structure. Obtain approval before adding backend service, use-case, or other architectural layers.
 
 ### Repositories
 
 - Keep database access in `api/src/repositories/`. Repositories use Prisma to query and persist data. Keep HTTP handling, input validation, permission checks, and business decisions in their owning layers.
+- Each method performs one generic, reusable create, read, update, or delete operation. Controllers combine these methods to carry out a workflow. For an email code, the repository exposes `getCode`, `saveCode`, `updateCode`, and `deleteCode`, and the controller verifies the code. Do not add methods such as `verifyCode` or `transformUserIntoAdmin`.
+- Report whether a conditional write or delete affected a row, so the controller can stop when a conflicting request got there first.
 - Preserve names that fit the existing repository, such as `findById`, `findUserByEmail`, `getUsers`, `countUsers`, `create`, `updateUser`, and `deleteUser`. Reuse `findUserByEmail` and interpret its result in the controller for existence checks.
 - Prefer straightforward, reusable queries. A specific query is appropriate when it serves a concrete data access need, such as pagination. Pass filters from the calling layer and keep authorization decisions there.
 - Keep lookup and write normalization consistent, especially for email addresses. Preserve unique constraints and conditional writes. Changes that must succeed together, such as writing a password hash and incrementing the session version, belong in one atomic database operation.
@@ -65,11 +70,13 @@ The controller returns the operation's HTTP response. A middleware can end the r
 
 Use helpers only for pure computations with explicit inputs and a return value. Use native TypeScript or JavaScript for focused tasks such as calculations and data transformations. Helpers must stay independent of repositories, HTTP, environment variables, I/O, external libraries, external state, and side effects. Explain the concrete purpose and wait for the project owner's approval before creating a helper. Keep simple controller logic inline.
 
+`api/src/lib/` holds infrastructure code such as the Prisma client. It may use environment variables and I/O, and contains no business rules. Adding a file there requires the project owner's approval.
+
 ### Types and Schemas
 
 - Follow `api/src/types/` for shared backend types, such as the exported `JwtPayload` in `auth.d.ts`. Keep frontend shared request and response shapes in `app/app/types/`, where they are declared in the existing global `.d.ts` files. Keep types local when only one module needs them.
 - Reuse Prisma-generated model and enum types and infer schema input types with `z.infer` where appropriate. Use type-only imports and avoid duplicating types or using `any` without a concrete reason. Follow the existing backend ESM convention of `.js` extensions in relative TypeScript imports.
-- Put request schemas in `api/src/schemas/`. Use small, declarative Zod schemas for input shapes, normalization, and input-only constraints. Compose existing rules when they match the operation. Keep database access, authorization, and external-data decisions out of schemas.
+- Put request schemas in `api/src/schemas/`. Use small, declarative Zod schemas for input shapes, normalization, and input-only constraints. Compose existing rules when they match the operation. Give each rule in new schemas a translation key as its message. When a rule would complicate the schema, move it to the controller. Keep database access, authorization, and external-data decisions out of schemas.
 
 ### Prisma
 
@@ -126,6 +133,8 @@ Keep frontend Vitest specs in `app/test/` with the `.spec.ts` or `.spec.tsx` suf
 
 ## Agent Behavior
 
+- For a new feature, discuss the approach, the files involved, and a short code example with the project owner before implementing. Split large features into small stages and wait for review after each one.
+- Ask whether to write tests as part of the task. Add integration tests only when requested.
 - Read the relevant instructions, nearby code, tests, and current changes before editing. Make the smallest change that fulfills the request. Preserve unrelated code and existing user changes.
 - Reuse established solutions. Add a file, function, class, or abstraction only when it has a concrete responsibility. Keep speculative features and unrelated improvements out of the task.
 - Explain the case for a new helper, dependency, or architectural layer and obtain approval before adding it. Present unsolicited architecture or componentization suggestions separately from the implementation.
@@ -134,4 +143,4 @@ Keep frontend Vitest specs in `app/test/` with the `.spec.ts` or `.spec.tsx` suf
 
 ## Existing Exceptions
 
-The conventions above apply to new work. The existing login and registration pages call the auth service from their form handlers, and logout rechecks the token inside its controller after middleware. Some source comments and chained ternaries remain. Some translation calls rely on `defaultValue` without a matching English catalog entry. The admin dashboard is a placeholder in the authenticated layout and has no separate frontend role guard. Keep cleanup of these items within explicitly requested work.
+The conventions above apply to new work. The existing login and registration pages call the auth service from their form handlers, and logout rechecks the token inside its controller after middleware. Some source comments and chained ternaries remain. Existing schemas use English text or default Zod messages, and existing controllers return them under the `validationerror` key. Some translation calls rely on `defaultValue` without a matching English catalog entry. The admin dashboard is a placeholder in the authenticated layout and has no separate frontend role guard. Keep cleanup of these items within explicitly requested work.
