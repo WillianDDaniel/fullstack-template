@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import authRoutes from '../src/routes/auth.routes.js';
+import authRoutes from '../../src/routes/auth.routes.js';
 
 const handlers = vi.hoisted(() => ({
   login: vi.fn(() => new Response('login')),
@@ -9,7 +9,7 @@ const handlers = vi.hoisted(() => ({
   changePassword: vi.fn(() => new Response('changePassword')),
 }));
 
-vi.mock('../src/controllers/auth.controller.js', () => ({
+vi.mock('../../src/controllers/auth.controller.js', () => ({
   AuthController: class {
     login = handlers.login;
     register = handlers.register;
@@ -19,7 +19,7 @@ vi.mock('../src/controllers/auth.controller.js', () => ({
   },
 }));
 
-vi.mock('../src/middlewares/auth.middleware.js', () => ({
+vi.mock('../../src/middlewares/auth.middleware.js', () => ({
   authMiddleware: async (context: import('hono').Context, next: import('hono').Next) => {
     if (!context.req.header('Cookie')) return context.json({ message: 'Unauthorized' }, 401);
     await next();
@@ -45,12 +45,12 @@ describe('authRoutes', () => {
     { action: 'changePassword', method: 'PUT', path: '/password' },
   ] as const)('protects $method for $action and then delegates to the controller', async ({ action, method, ...route }) => {
     const path = 'path' in route ? route.path : `/${action}`;
-    const denied = await authRoutes.request(path, { method });
+    const denied = await authRoutes.request(path as string, { method });
 
     expect(denied.status).toBe(401);
     expect(handlers[action]).not.toHaveBeenCalled();
 
-    const allowed = await authRoutes.request(path, { method, headers: { Cookie: 'auth_token=test' } });
+    const allowed = await authRoutes.request(path as string, { method, headers: { Cookie: 'auth_token=test' } });
 
     expect(allowed.status).toBe(200);
     expect(await allowed.text()).toBe(action);

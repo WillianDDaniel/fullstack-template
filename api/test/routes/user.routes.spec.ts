@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import userRoutes from '../src/routes/user.routes.js';
+import userRoutes from '../../src/routes/user.routes.js';
 
 const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser, updateProfile } = vi.hoisted(() => {
   const action = (context: import('hono').Context) => Response.json({ id: context.req.param('id') });
@@ -14,7 +14,7 @@ const { getUsers, getUser, createUser, updateUser, resetPassword, deleteUser, up
   };
 });
 
-vi.mock('../src/controllers/user.controller.js', () => ({
+vi.mock('../../src/controllers/user.controller.js', () => ({
   UserController: class {
     getUsers = getUsers;
     getUser = getUser;
@@ -26,7 +26,7 @@ vi.mock('../src/controllers/user.controller.js', () => ({
   },
 }));
 
-vi.mock('../src/middlewares/auth.middleware.js', () => ({
+vi.mock('../../src/middlewares/auth.middleware.js', () => ({
   authMiddleware: async (context: import('hono').Context, next: import('hono').Next) => {
     if (!context.req.header('Cookie')) return context.json({ message: 'Unauthorized' }, 401);
     await next();

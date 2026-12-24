@@ -7,7 +7,7 @@ const { PrismaPg, PrismaClient } = vi.hoisted(() => ({
 
 vi.mock('dotenv/config', () => ({}));
 vi.mock('@prisma/adapter-pg', () => ({ PrismaPg }));
-vi.mock('../src/generated/prisma/client.js', () => ({ PrismaClient }));
+vi.mock('../../src/generated/prisma/client.js', () => ({ PrismaClient }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -17,7 +17,7 @@ it('initializes the PostgreSQL adapter from the configured connection string', a
   const connectionString = 'postgresql://test:password@localhost:5432/test';
   vi.stubEnv('NEON_DATABASE_URL', connectionString);
 
-  const { prisma } = await import('../src/lib/prisma.js');
+  const { prisma } = await import('../../src/lib/prisma.js');
 
   expect(PrismaPg).toHaveBeenCalledExactlyOnceWith({ connectionString });
   expect(PrismaClient).toHaveBeenCalledExactlyOnceWith({ adapter: PrismaPg.mock.instances[0] });

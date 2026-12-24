@@ -9,6 +9,7 @@ interface IAuthService {
 }
 
 class AuthService implements IAuthService {
+
   async login(email: string, password: string, rememberMe = false): Promise<AuthResponse> {
     const input: LoginInput = { email, password, rememberMe };
     const response = await fetch("/api/auth/login", {

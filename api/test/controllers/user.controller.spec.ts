@@ -1,8 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UserController } from '../src/controllers/user.controller.js';
-import { Prisma } from '../src/generated/prisma/client.js';
+import { UserController } from '../../src/controllers/user.controller.js';
+import { Prisma } from '../../src/generated/prisma/client.js';
 
 const { findById, getUsers, countUsers, create, updateUser, resetPassword, deleteUser } = vi.hoisted(() => ({
   findById: vi.fn(),
@@ -14,7 +14,7 @@ const { findById, getUsers, countUsers, create, updateUser, resetPassword, delet
   deleteUser: vi.fn(),
 }));
 
-vi.mock('../src/repositories/user.repository.js', () => ({
+vi.mock('../../src/repositories/user.repository.js', () => ({
   UserRepository: class {
     findById = findById;
     getUsers = getUsers;

@@ -11,6 +11,7 @@ interface IUserService {
 }
 
 class UserService implements IUserService {
+
   async getUsers(search: string, signal?: AbortSignal): Promise<UsersResponse> {
     const query = new URLSearchParams(search).toString();
     const response = await fetch(`/api/users${query ? `?${query}` : ""}`, {
@@ -26,6 +27,7 @@ class UserService implements IUserService {
 
     return response.json();
   }
+
   async createUser(input: CreateUserInput): Promise<ApiMessage> {
     const response = await fetch("/api/users", {
       method: "POST",

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UserRepository } from '../src/repositories/user.repository.js';
+import { UserRepository } from '../../src/repositories/user.repository.js';
 
 const { prisma } = vi.hoisted(() => ({
   prisma: {
@@ -7,7 +7,7 @@ const { prisma } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../src/lib/prisma.js', () => ({ prisma }));
+vi.mock('../../src/lib/prisma.js', () => ({ prisma }));
 
 const repository = new UserRepository();
 const user = { id: 'test-user', name: 'Test User', email: 'user@example.test', passwordHash: 'hashed' };

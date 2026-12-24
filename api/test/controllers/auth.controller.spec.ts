@@ -2,8 +2,8 @@ import bcrypt from 'bcryptjs';
 import { Hono } from 'hono';
 import { sign, verify } from 'hono/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthController } from '../src/controllers/auth.controller.js';
-import type { JwtPayload } from '../src/types/auth.js';
+import { AuthController } from '../../src/controllers/auth.controller.js';
+import type { JwtPayload } from '../../src/types/auth.js';
 
 const repository = vi.hoisted(() => ({
   findUserByEmail: vi.fn(),
@@ -13,7 +13,7 @@ const repository = vi.hoisted(() => ({
   resetPassword: vi.fn(),
 }));
 
-vi.mock('../src/repositories/user.repository.js', () => ({
+vi.mock('../../src/repositories/user.repository.js', () => ({
   UserRepository: class {
     findUserByEmail = repository.findUserByEmail;
     create = repository.create;
@@ -25,11 +25,13 @@ vi.mock('../src/repositories/user.repository.js', () => ({
 
 const secret = 'controller-test-secret';
 const password = 'test-password';
+
 const user = {
   id: 'test-user', name: 'Test User', email: 'user@example.test', role: 'MASTER_ADMIN' as const,
   passwordHash: bcrypt.hashSync(password, 4), sessionVersion: 2, isActive: true,
   avatarUrl: null, lockUntil: null, createdAt: new Date('2026-01-01T00:00:00Z'),
 };
+
 const credentials = { email: user.email, password };
 const registration = { ...credentials, name: user.name, confirmPassword: password };
 const controller = new AuthController();
@@ -38,6 +40,7 @@ const app = new Hono<{ Variables: { jwtPayload: JwtPayload } }>();
 app.post('/login', (context) => controller.login(context));
 app.post('/register', (context) => controller.register(context));
 app.post('/logout', (context) => controller.logout(context));
+
 app.get('/me', (context) => {
   if (context.req.header('x-test-auth')) context.set('jwtPayload', user);
   return controller.me(context);

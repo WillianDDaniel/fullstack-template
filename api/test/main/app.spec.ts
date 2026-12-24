@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import app from '../src/app.js';
+import app from '../../src/app.js';
 
-vi.mock('../src/repositories/user.repository.js', () => ({ UserRepository: class {} }));
+vi.mock('../../src/repositories/user.repository.js', () => ({ UserRepository: class {} }));
 
 vi.mock('node:fs', async (importOriginal) => ({
   ...await importOriginal<typeof import('node:fs')>(),
@@ -19,6 +19,7 @@ vi.mock('@hono/node-server/serve-static', () => ({
 const navigation = { headers: { Accept: 'text/html' } };
 
 describe('Hono app', () => {
+
   it.each(['/', '/login', '/register', '/admin/dashboard', '/admin/users'])(
     'serves the frontend entry point at %s',
     async (path) => {
@@ -63,7 +64,7 @@ describe('Hono app', () => {
       ...await importOriginal<typeof import('node:fs')>(),
       existsSync: () => false,
     }));
-    const { default: appWithoutPublic } = await import('../src/app.js');
+    const { default: appWithoutPublic } = await import('../../src/app.js');
     const response = await appWithoutPublic.request('/');
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('Hello Hono!');

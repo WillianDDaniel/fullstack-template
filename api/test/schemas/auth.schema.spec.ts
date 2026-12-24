@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginSchema, registerSchema } from '../src/schemas/auth.schema.js';
+import { loginSchema, registerSchema } from '../../src/schemas/auth.schema.js';
 
 describe('loginSchema', () => {
   const credentials = { email: 'user@example.test', password: 'valid-password' };

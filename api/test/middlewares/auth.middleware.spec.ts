@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { sign } from 'hono/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authMiddleware } from '../src/middlewares/auth.middleware.js';
-import type { JwtPayload } from '../src/types/auth.js';
+import { authMiddleware } from '../../src/middlewares/auth.middleware.js';
+import type { JwtPayload } from '../../src/types/auth.js';
 
 const findById = vi.hoisted(() => vi.fn());
-vi.mock('../src/repositories/user.repository.js', () => ({
+vi.mock('../../src/repositories/user.repository.js', () => ({
   UserRepository: class {
     findById = findById;
   },
